@@ -424,10 +424,10 @@ bash hpc/submit_compare.sh
 **Without `sbatch`** (e.g. in an interactive or Open OnDemand session on a compute node), run the same scripts with `bash` from the repo root:
 
 ```bash
-nohup bash hpc/train_value_push.sbatch > logs/train_push.log 2>&1 &
+nohup bash hpc/train_value_push.sbatch >> logs/train_push.log 2>&1 &
 ```
 
-* The `#SBATCH` lines are then ignored. The run uses the session's CPUs and stops when the session ends; running the same command again continues from the last finished round.
+* The `#SBATCH` lines are then ignored. The run uses the session's CPUs and stops when the session ends; running the same command again continues from the last finished round. `>>` appends, so the log keeps the earlier rounds.
 * Don't run it on a login node.
 
 **Details:**
