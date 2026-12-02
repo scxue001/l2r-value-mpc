@@ -24,7 +24,7 @@ This repository contains the toy problem (key and door), task A on a simulated F
   * reward + exact value.
 * **Evaluation:** closed-loop success, stages completed, steps, cost and time per step, plus value error against the exact solution.
 * **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. The baselines are compared at horizons 1–40; they need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. The learned value does not work on this task yet. See [Task A](#task-a-push-a-block-to-a-target).
-* **Tests:** 45 unit tests covering the reward API, MPC, both environments, shaping, exact value, value iteration, arm episodes, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
+* **Tests:** 46 unit tests covering the reward API, MPC, both environments, shaping, exact value, value iteration, arm episodes, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
 
 ## Toy problem
 
@@ -405,7 +405,7 @@ bash hpc/setup_env.sh
 sbatch hpc/train_value_push.sbatch
 ```
 
-* The job runs with 32 CPUs for up to 8 h. Edit the `#SBATCH` lines for your cluster.
+* The job runs with 24 CPUs for up to 8 h. Edit the `#SBATCH` lines for your cluster.
 * After every round it writes `checkpoints/value_push.pt` (the network) and `checkpoints/value_push.resume.pt` (the full training state).
 * The script runs with `--resume`. If the job hits its time limit, submitting it again continues from the last finished round. To queue a continuation automatically: `sbatch --dependency=afterany:<jobid> hpc/train_value_push.sbatch`.
 
@@ -420,6 +420,15 @@ bash hpc/submit_compare.sh
 * To start only after training has finished: `RLOC_AFTER=<train jobid> bash hpc/submit_compare.sh`.
 * Every array task uses the same episodes, because they depend only on the config's seed.
 * Each task saves after every (controller, horizon) run, so a task that times out keeps what it finished.
+
+**Without `sbatch`** (e.g. in an interactive or Open OnDemand session on a compute node), run the same scripts with `bash` from the repo root:
+
+```bash
+nohup bash hpc/train_value_push.sbatch > logs/train_push.log 2>&1 &
+```
+
+* The `#SBATCH` lines are then ignored. The run uses the session's CPUs and stops when the session ends; running the same command again continues from the last finished round.
+* Don't run it on a login node.
 
 **Details:**
 

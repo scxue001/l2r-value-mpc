@@ -1,5 +1,8 @@
 # Sourced by the job scripts: environment for headless, CPU-only runs.
-cd "${SLURM_SUBMIT_DIR:-$(dirname "${BASH_SOURCE[0]}")/..}"
+# The repo root.  Not SLURM_SUBMIT_DIR: interactive sessions (e.g. Open OnDemand) set it to
+# their own folder.  The job scripts source this file as hpc/common.sh from the repo root
+# (sbatch starts jobs in the submit directory), so its own path gives the root.
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 if [[ -n "${RLOC_MODULES:-}" ]] && command -v module >/dev/null 2>&1; then
   module load ${RLOC_MODULES}
 fi

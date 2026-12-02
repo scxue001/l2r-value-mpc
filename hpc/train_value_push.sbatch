@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=rloc-train-push
-#SBATCH --cpus-per-task=32
+#SBATCH --cpus-per-task=24
 #SBATCH --mem=16G
 #SBATCH --time=08:00:00
 #SBATCH --output=logs/%x-%j.out
