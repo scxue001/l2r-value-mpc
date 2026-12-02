@@ -63,3 +63,51 @@ def test_fvi_learns_line_value():
     assert v[0] < v[1] < v[2]
     # exact value with |u| = 1 to the goal: sum of dt * x_t^2 ~ |x|^3 / 3 -> about 0.33 - 0.38 at x = 1
     assert 0.2 < v[2] < 0.5
+
+
+def test_fvi_resume_matches_uninterrupted_run():
+    """Stopping after round 1 and resuming from state_dict gives the same round 2 as running straight through."""
+    env = Line()
+    stage = lambda x, u, p: ((x - p) ** 2).sum(-1) * env.dt  # noqa: E731
+
+    def make():
+        torch.manual_seed(0)
+        cfg = FVIConfig(iterations=2, states_per_iter=64, rollout_frac=0.25, rollout_starts=4, rollout_steps=4,
+                        rollout_horizon=2, rollout_buffer=100, train_steps=5,
+                        target=MPPIConfig(horizon=2, num_samples=8, num_iters=1, update="best"))
+        return FittedValueIteration(env, stage, ValueNet(1, 1, (8,), 4), cfg,
+                                    sample_states=lambda n, g: 2 * torch.rand(n, 1, generator=g) - 1,
+                                    sample_psi=lambda n, g: torch.zeros(n, 1))
+
+    straight = make()
+    straight.run(verbose=False)
+
+    first = make()
+    first.step()
+    state = first.state_dict()
+    resumed = make()
+    resumed.load_state_dict(state)
+    resumed.run(verbose=False)  # runs only the missing round
+    assert len(resumed.history) == 2
+    xs = torch.linspace(-1, 1, 5)[:, None]
+    assert torch.allclose(resumed.net(xs, torch.zeros(1)), straight.net(xs, torch.zeros(1)))
+
+
+def test_fvi_closed_loop_returns():
+    """G is the summed stage cost along the run plus V_k at its end; return targets train without errors."""
+    env = Line()
+    stage = lambda x, u, p: ((x - p) ** 2).sum(-1) * env.dt  # noqa: E731
+    cfg = FVIConfig(iterations=2, states_per_iter=64, rollout_frac=0.25, rollout_starts=4, rollout_steps=6,
+                    rollout_horizon=2, train_steps=5, return_states=16, return_weight=0.5,
+                    target=MPPIConfig(horizon=2, num_samples=8, num_iters=1, update="best"))
+    fvi = FittedValueIteration(env, stage, ValueNet(1, 1, (8,), 4), cfg,
+                               sample_states=lambda n, g: 2 * torch.rand(n, 1, generator=g) - 1,
+                               sample_psi=lambda n, g: torch.zeros(n, 1),
+                               sample_starts=lambda n, g: torch.ones(n, 1))
+    X, P, G = fvi.closed_loop()
+    assert X.shape == (4, 7, 1) and G.shape == (4, 7)
+    c = (X[:, 1:, 0] ** 2) * env.dt  # stage cost of arriving in each state (V_0 = 0 at the end)
+    assert torch.allclose(G[:, 0], c.sum(1), atol=1e-6)
+    assert torch.allclose(G[:, -1], torch.zeros(4))
+    fvi.run(verbose=False)
+    assert len(fvi.history) == 2

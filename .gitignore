@@ -9,3 +9,6 @@ results/**
 checkpoints/
 .DS_Store
 *.pdf
+logs/*
+!logs/.gitkeep
+*.tmp

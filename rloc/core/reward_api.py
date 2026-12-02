@@ -95,6 +95,23 @@ class Distance(Term):
         return env.entity_pos(x, self.entity_a) - env.entity_pos(x, self.entity_b)
 
 
+class Penalty(Term):
+    """A scalar penalty the environment defines (e.g. block tilt, arm-table contact).
+
+    Residual = ``env.penalty(x, name)``; used for fixed regularisers that the
+    LLM does not set.
+    """
+
+    doc = "penalise `name`"
+
+    def __init__(self, name: str, norm: str = "quadratic"):
+        super().__init__(norm)
+        self.name = name
+
+    def residual(self, env, x, u, params):
+        return env.penalty(x, self.name)[..., None]
+
+
 class ControlEffort(Term):
     """Penalise control magnitude."""
 

@@ -32,12 +32,16 @@ class ValueNet(nn.Module):
         self.register_buffer("in_std", torch.ones(nx + psi_dim))
 
     @torch.no_grad()
-    def set_normalization(self, x: Tensor, psi: Tensor) -> None:
-        """Fix input statistics from a representative batch (constant dims keep std 1)."""
+    def set_normalization(self, x: Tensor, psi: Tensor, min_std: float = 0.0) -> None:
+        """Fix input statistics from a representative batch (constant dims keep std 1).
+
+        ``min_std`` floors the std of near-constant dims, so that states outside
+        the batch (e.g. moving ones when the batch was at rest) do not saturate.
+        """
         z = torch.cat([x, psi], -1).reshape(-1, self.nx + self.psi_dim)
         std = z.std(0)
         self.in_mean.copy_(z.mean(0))
-        self.in_std.copy_(torch.where(std > 1e-6, std, torch.ones_like(std)))
+        self.in_std.copy_(torch.where(std > 1e-6, std.clamp_min(min_std), torch.ones_like(std)))
 
     def forward(self, x: Tensor, psi: Tensor) -> Tensor:
         """x [..., nx], psi [..., P] (broadcastable) -> V [...]."""
@@ -56,3 +60,27 @@ class ValueNet(nn.Module):
         net = cls(**ckpt["net_config"])
         net.load_state_dict(ckpt["state_dict"])
         return net.eval()
+
+
+class FeatureValue(nn.Module):
+    """V(x; psi) = net(features(x, psi)), with ``features(x, psi) -> (z, w)``.
+
+    For high-dimensional states (the arm) the raw state is a poor input: the
+    network would have to learn e.g. "block - target" from absolute positions
+    in x and psi.  ``features`` returns task-relative inputs z and the
+    remaining reward parameters w.  Same interface as ValueNet, so MPPI and
+    fitted value iteration use it unchanged.
+    """
+
+    def __init__(self, net: ValueNet, features, min_std: float = 0.0):
+        super().__init__()
+        self.net = net
+        self.features = features
+        self.min_std = min_std
+
+    @torch.no_grad()
+    def set_normalization(self, x: Tensor, psi: Tensor) -> None:
+        self.net.set_normalization(*self.features(x, psi), min_std=self.min_std)
+
+    def forward(self, x: Tensor, psi: Tensor) -> Tensor:
+        return self.net(*self.features(x, psi))

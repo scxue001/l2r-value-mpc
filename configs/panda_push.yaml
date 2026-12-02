@@ -1,0 +1,78 @@
+# Task A: the Franka Panda pushes a block to a target on the table.
+# Defaults of the environment are in rloc/envs/panda_push.py (PandaPushConfig);
+# keys here override them.
+env:
+  dt: 0.04               # control period [s] (8 planner substeps of 5 ms, 20 real substeps of 2 ms)
+  u_max: 1.0             # joint-target velocity bound [rad/s]
+  goal_dist: [0.10, 0.25]
+  tol_pos: 0.02
+  tol_tilt_deg: 10.0
+  t_hold: 0.5
+
+# Reward weights (psi).  The two LLM-style rewards differ only in palm_to_block:
+#   goal_only  "move the block to the target"            -> block_to_target
+#   l2r        what the L2R template writes for the same  -> palm_to_block + block_to_target
+# upright / table_contact / effort are fixed regularisers (not set by the LLM).
+reward:
+  goal_only: {block_to_target: 5.0, palm_to_block: 0.0, upright: 5.0, table_contact: 5.0, effort: 0.01}
+  l2r:       {block_to_target: 5.0, palm_to_block: 5.0, upright: 5.0, table_contact: 5.0, effort: 0.01}
+  push_point_weight: 5.0  # hand-written HW4 push-point shaping (planner only)
+
+mppi:                    # shared by all controllers (same samples per step)
+  num_samples: 256
+  num_iters: 1
+  noise_sigma: 0.5       # rad/s
+  temperature: 0.02
+  update: best           # MJPC Predictive Sampling, as in L2R
+
+eval:
+  seed: 0
+  num_episodes: 16
+  max_steps: 250         # 10 s
+  timing_steps: 20
+
+value:
+  hidden: [256, 256, 256]
+  out_dim: 64
+  min_std: 0.1          # floor on the input std of near-constant features
+  iterations: 40
+  states_per_iter: 2048
+  rollout_frac: 0.5
+  rollout_buffer: 40000
+  return_states: 1024    # fresh rollout states with target (1 - w) y_MPC + w * closed-loop return
+  return_weight: 0.5
+  rollout_starts: 64
+  rollout_steps: 50
+  rollout_horizon: 5
+  target_horizon: 10     # T in eq. (2): 0.4 s
+  target_knots: 4
+  target_samples: 128
+  target_iters: 2
+  target_chunk: 128      # start states per MPPI call (memory: chunk * samples parallel rollouts)
+  noise_sigma: 0.5
+  train_steps: 1000
+  batch_size: 512
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  anchor_weight: 1.0
+  anchor_states: 256
+  anchor_pool: 2048
+  seed: 0
+  # psi distribution: target uniform in the goal box minus the held-out box,
+  # weights uniform in their ranges; palm_to_block = 0 with probability palm_zero_prob.
+  target_weight_range: [3.0, 8.0]
+  palm_weight_range: [2.0, 8.0]
+  palm_zero_prob: 0.5
+  holdout_box: {x: [0.60, 0.75], y: [0.15, 0.30]}
+  eval_every: 5
+  eval_episodes: 8
+  eval_steps: 150
+  eval_horizon: 5
+  heldout_states: 1024
+
+compare:
+  value_ckpt: checkpoints/value_push.pt
+  horizons: [1, 2, 3, 5, 10, 20, 40]
+  knot_spacing: 5        # horizons > 5 use one knot every 5 steps
+  num_episodes: 16
+  max_steps: 250
