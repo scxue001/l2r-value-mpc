@@ -18,6 +18,14 @@ On-policy states (Jordana et al. add MPC rollout states too): a fraction
 short-horizon MPC with terminal cost V_k.  These states concentrate where the
 current controller gets stuck, which is exactly where V_k is still wrong
 (for the toy problem: in front of the closed door).
+
+Demonstration states (``sample_demos``, see rloc/core/demos.py): when the
+short-horizon controller never reaches the important states at all (the arm
+never pushes the block), a fraction ``demo_frac`` of each round's states comes
+from successful episodes of a long-horizon MPC.  Their targets are still the
+short-horizon MPC targets with V_k, optionally mixed with the demonstration's
+remaining cost (``demo_return_weight``).  ``pretrain`` fits V to such costs
+before the first round.
 """
 
 from __future__ import annotations
@@ -67,6 +75,11 @@ class FVIConfig:
     # the controller really pays there.  0 = off.
     return_states: int = 0
     return_weight: float = 0.5
+    # States from demonstrations (needs sample_demos): their share of
+    # states_per_iter, and the weight w of the demonstration's remaining cost
+    # G_demo in their target (1 - w) * y_MPC + w * G_demo.  0 = off.
+    demo_frac: float = 0.0
+    demo_return_weight: float = 0.0
     seed: int = 0
     # set the network's input normalization from the first round's states
     # (False: the caller has already set it from a more representative batch)
@@ -94,17 +107,22 @@ class FittedValueIteration:
         sample_psi: Sampler,
         goal_states: Optional[Callable[[Tensor, torch.Generator], Tensor]] = None,
         sample_starts: Optional[Sampler] = None,
+        sample_demos: Optional[Callable[[int, torch.Generator], tuple[Tensor, Tensor, Optional[Tensor]]]] = None,
     ):
         """
         stage_cost(x', u, psi) -> cost; sample_states(n, gen) -> [n, nx];
         sample_psi(n, gen) -> [n, P]; goal_states(psi [n, P], gen) -> [n, nx]
         or (x [n, nx], psi [n, P]) (zero-cost states used for the anchor term, optional);
         sample_starts(n, gen) -> [n, nx] start states of the on-policy rollouts
-        (defaults to sample_states).
+        (defaults to sample_states); sample_demos(n, gen) -> (x [n, nx], psi [n, P],
+        remaining demonstration cost [n] or None), needed for demo_frac > 0.
         """
         self.env, self.stage_cost, self.net, self.cfg = env, stage_cost, net, cfg
         self.sample_states, self.sample_psi, self.goal_states = sample_states, sample_psi, goal_states
         self.sample_starts = sample_starts or sample_states
+        self.sample_demos = sample_demos
+        if cfg.demo_frac > 0 and sample_demos is None:
+            raise ValueError("demo_frac > 0 needs sample_demos")
         self.gen = torch.Generator().manual_seed(cfg.seed)
         self.opt = torch.optim.Adam(net.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
         self.history: list[IterationLog] = []
@@ -164,11 +182,11 @@ class FittedValueIteration:
         idx = torch.randint(0, len(X), (n,), generator=self.gen)
         return X[idx], P[idx]
 
-    def fit(self, x: Tensor, psi: Tensor, y: Tensor) -> float:
+    def fit(self, x: Tensor, psi: Tensor, y: Tensor, steps: Optional[int] = None) -> float:
         cfg, n = self.cfg, len(x)
         self.net.train()
         running = 0.0
-        for step in range(cfg.train_steps):
+        for step in range(steps or cfg.train_steps):
             idx = torch.randint(0, n, (min(cfg.batch_size, n),), generator=self.gen)
             loss = ((self.net(x[idx], psi[idx]) - y[idx]) ** 2).mean()
             if self.goal_states is not None and cfg.anchor_weight > 0:
@@ -184,12 +202,25 @@ class FittedValueIteration:
         self.net.eval()
         return running
 
+    def _freeze(self) -> None:
+        """V_k := the network as it is now (used for the next targets)."""
+        self.frozen = copy.deepcopy(self.net).eval()
+        for p in self.frozen.parameters():
+            p.requires_grad_(False)
+
+    def pretrain(self, x: Tensor, psi: Tensor, y: Tensor, steps: int) -> float:
+        """Regress V on given cost-to-go values (e.g. demonstration returns) and use it as V_0."""
+        loss = self.fit(x, psi, y, steps)
+        self._freeze()
+        return loss
+
     def step(self) -> IterationLog:
         t0 = time.perf_counter()
         cfg = self.cfg
         n_roll = int(round(cfg.rollout_frac * cfg.states_per_iter))
-        x = self.sample_states(cfg.states_per_iter - n_roll, self.gen)
-        psi = self.sample_psi(cfg.states_per_iter - n_roll, self.gen)
+        n_demo = int(round(cfg.demo_frac * cfg.states_per_iter))
+        x = self.sample_states(cfg.states_per_iter - n_roll - n_demo, self.gen)
+        psi = self.sample_psi(cfg.states_per_iter - n_roll - n_demo, self.gen)
         if not self.history and cfg.normalize:
             self.net.set_normalization(x, psi)
         runs = self.closed_loop() if (n_roll or cfg.return_states) else None
@@ -204,6 +235,12 @@ class FittedValueIteration:
                 xr, pr = self._buf_x[idx], self._buf_p[idx]
             x, psi = torch.cat([x, xr]), torch.cat([psi, pr])
         y = self.compute_targets(x, psi)
+        if n_demo:
+            xd, pd, gd = self.sample_demos(n_demo, self.gen)
+            yd = self.compute_targets(xd, pd)
+            if cfg.demo_return_weight:
+                yd = (1 - cfg.demo_return_weight) * yd + cfg.demo_return_weight * gd
+            x, psi, y = torch.cat([x, xd]), torch.cat([psi, pd]), torch.cat([y, yd])
         if cfg.return_states:
             X, P, G = (r[:, :-1].reshape(-1, r.shape[-1]) if r.ndim == 3 else r[:, :-1].reshape(-1) for r in runs)
             idx = torch.randint(0, len(X), (cfg.return_states,), generator=self.gen)
@@ -211,9 +248,7 @@ class FittedValueIteration:
             yg = (1 - cfg.return_weight) * self.compute_targets(xg, pg) + cfg.return_weight * g
             x, psi, y = torch.cat([x, xg]), torch.cat([psi, pg]), torch.cat([y, yg])
         loss = self.fit(x, psi, y)
-        self.frozen = copy.deepcopy(self.net).eval()
-        for p in self.frozen.parameters():
-            p.requires_grad_(False)
+        self._freeze()
         log = IterationLog(len(self.history) + 1, y.mean().item(), y.max().item(), loss,
                            time.perf_counter() - t0)
         self.history.append(log)

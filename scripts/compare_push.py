@@ -42,18 +42,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
 
-from rloc.core.mppi import MPPI, MPCController, MPPIConfig
-from rloc.eval.arm import load_push_value, make_push_envs, make_push_psi, run_push_episodes
+from rloc.eval.arm import (PUSH_CONTROLLERS, load_push_value, make_push_controller, make_push_envs,
+                           push_controller_psi, run_push_episodes)
 from rloc.eval.common import ROOT, load_config, maybe_mkdir, seeded, time_per_step
 from rloc.runtime import atomic_save, setup_threads
 
-CONTROLLERS = ["goal only", "L2R", "push-point", "V + goal only", "V + L2R"]
+CONTROLLERS = PUSH_CONTROLLERS
 COLORS = {"goal only": "tab:gray", "L2R": "tab:orange", "push-point": "tab:green",
           "V + goal only": "tab:blue", "V + L2R": "tab:purple"}
-
-
-def knots_for(H: int, spacing: int):
-    return None if H <= spacing else -(-H // spacing) + 1
 
 
 def write_csv(rows: list[dict], path: Path) -> None:
@@ -145,7 +141,7 @@ def main():
                     help="combine the runs.pt of earlier (partial) runs into --out and plot; runs nothing")
     args = ap.parse_args()
     cfg = load_config(args.config)
-    cc, m = cfg["compare"], cfg["mppi"]
+    cc = cfg["compare"]
     out = maybe_mkdir(args.out)
     if args.merge:
         merge(args.merge, out, cfg["env"]["dt"])
@@ -176,21 +172,10 @@ def main():
     starts = {k: (x0[:, plan.sl_box_pos][:, :2], t) for k, (x0, t) in sets.items()}
 
     def controller(name, H):
-        spec = MPPIConfig(horizon=H, num_samples=m["num_samples"], num_iters=m["num_iters"],
-                          noise_sigma=m["noise_sigma"], temperature=m["temperature"], update=m["update"],
-                          num_knots=knots_for(H, cc["knot_spacing"]))
-        stage = lambda x, u, p: reward.stage_cost(plan, x, u, p)  # noqa: E731
-        if name == "push-point":
-            w = cfg["reward"]["push_point_weight"]
-            stage = lambda x, u, p: (reward.stage_cost(plan, x, u, p)  # noqa: E731
-                                     + plan.push_point_shaping(x, plan.target_from_psi(reward, p)[..., :2], w))
-        term = (lambda x, p: net(x, p)) if name.startswith("V") else None
-        return MPCController(MPPI(plan.step, stage, plan.u_low, plan.u_high, spec, terminal_cost_fn=term,
-                                  generator=seeded(cfg["eval"]["seed"] + 1)))
+        return make_push_controller(cfg, plan, reward, name, H, net=net)
 
     def psi_for(name, targets):
-        key = "l2r" if name.endswith("L2R") else "goal_only"
-        return make_push_psi(plan, reward, targets, cfg["reward"][key])
+        return push_controller_psi(cfg, plan, reward, name, targets)
 
     rows, paths = [], {}
     for set_name, (x0, targets) in sets.items():

@@ -9,10 +9,11 @@ from typing import Optional
 import numpy as np
 import torch
 
-from rloc.core.mppi import MPCController
+from rloc.core.mppi import MPPI, MPCController, MPPIConfig
 from rloc.core.reward_api import Reward
 from rloc.core.value_net import FeatureValue, ValueNet
 from rloc.envs.panda_push import PandaPush, PandaPushConfig
+from rloc.eval.common import seeded
 
 
 def make_push_envs(cfg: dict, n_threads: Optional[int] = None) -> tuple[PandaPush, PandaPush, Reward]:
@@ -29,6 +30,44 @@ def make_push_psi(env: PandaPush, reward: Reward, targets: torch.Tensor, spec: d
     return env.make_psi(reward, targets, target_weight=spec["block_to_target"],
                         palm_weight=spec.get("palm_to_block", 0.0), upright_weight=spec["upright"],
                         table_weight=spec["table_contact"], effort_weight=spec["effort"])
+
+
+def knots_for(H: int, spacing: int) -> Optional[int]:
+    """Spline knots for horizon H: per-step controls up to ``spacing``, then one knot every ``spacing`` steps."""
+    return None if H <= spacing else -(-H // spacing) + 1
+
+
+PUSH_CONTROLLERS = ["goal only", "L2R", "push-point", "V + goal only", "V + L2R"]
+
+
+def push_controller_psi(cfg: dict, env: PandaPush, reward: Reward, name: str, targets: torch.Tensor) -> torch.Tensor:
+    """psi of a controller in PUSH_CONTROLLERS: the L2R weights for "L2R" / "V + L2R", goal-only otherwise."""
+    return make_push_psi(env, reward, targets, cfg["reward"]["l2r" if name.endswith("L2R") else "goal_only"])
+
+
+def make_push_controller(cfg: dict, env: PandaPush, reward: Reward, name: str, H: int, net=None,
+                         seed: Optional[int] = None, knot_spacing: Optional[int] = None) -> MPCController:
+    """One of PUSH_CONTROLLERS at horizon H, planning on ``env`` with the config's sampler settings.
+
+    "push-point" adds the hand-written HW4 push-point shaping to the planner
+    cost; the "V + ..." controllers use ``net`` as terminal cost.
+    """
+    m = cfg["mppi"]
+    spacing = knot_spacing or cfg["compare"]["knot_spacing"]
+    spec = MPPIConfig(horizon=H, num_samples=m["num_samples"], num_iters=m["num_iters"],
+                      noise_sigma=m["noise_sigma"], temperature=m["temperature"], update=m["update"],
+                      num_knots=knots_for(H, spacing))
+    stage = lambda x, u, p: reward.stage_cost(env, x, u, p)  # noqa: E731
+    if name == "push-point":
+        w = cfg["reward"]["push_point_weight"]
+        stage = lambda x, u, p: (reward.stage_cost(env, x, u, p)  # noqa: E731
+                                 + env.push_point_shaping(x, env.target_from_psi(reward, p)[..., :2], w))
+    if name.startswith("V") and net is None:
+        raise ValueError(f"{name} needs a value network")
+    term = (lambda x, p: net(x, p)) if name.startswith("V") else None
+    seed = cfg["eval"]["seed"] + 1 if seed is None else seed
+    return MPCController(MPPI(env.step, stage, env.u_low, env.u_high, spec, terminal_cost_fn=term,
+                              generator=seeded(seed)))
 
 
 def push_value_features(env: PandaPush, reward: Reward):
@@ -83,6 +122,7 @@ class PushStats:
     max_tilt: torch.Tensor  # [B] [deg]
     table_steps: torch.Tensor  # [B] control steps with arm-table contact
     cost: torch.Tensor  # [B] accumulated task cost (until success / end)
+    ctrl: torch.Tensor  # [B, T, nu] controls applied (zero once an episode has ended)
 
     def summary(self, dt: float) -> dict:
         s = self.success
@@ -117,7 +157,7 @@ def run_push_episodes(env: PandaPush, reward: Reward, controller: MPCController,
     steps = torch.full((B,), max_steps)
     cost = torch.zeros(B)
     table = torch.zeros(B, dtype=torch.long)
-    traj, tilts = [x], [env.errors(x, target)[1]]
+    traj, tilts, ctrls = [x], [env.errors(x, target)[1]], []
     prev_idx = torch.arange(B)
     for t in range(max_steps):
         active = ~(done | off)
@@ -128,6 +168,7 @@ def run_push_episodes(env: PandaPush, reward: Reward, controller: MPCController,
         u = torch.zeros(B, env.nu)
         u[idx] = controller.act(x[idx], psi[idx])
         prev_idx = idx
+        ctrls.append(u)
         xn = env.step(x, u)
         c = reward.stage_cost(env, xn, u, psi)
         cost = cost + torch.where(active, c, torch.zeros_like(c))
@@ -150,7 +191,7 @@ def run_push_episodes(env: PandaPush, reward: Reward, controller: MPCController,
     moved = (traj[:, :, env.sl_box_pos][:, :, :2] - block0[:, None, :2]).norm(dim=-1).amax(1) > 0.01
     return PushStats(traj=traj, success=done, steps=steps, moved=moved,
                      final_err=env.errors(x, target)[0], max_tilt=torch.stack(tilts, 1).amax(1),
-                     table_steps=table, cost=cost)
+                     table_steps=table, cost=cost, ctrl=torch.stack(ctrls, 1))
 
 
 def save_video(env: PandaPush, states: torch.Tensor, target_xy, path: str | Path, fps: int = 25,

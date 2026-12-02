@@ -113,6 +113,35 @@ def test_run_push_episodes(env, x0):
     assert st.traj.shape == (3, hold + 3, env.nx)
     # finished episodes are frozen
     assert torch.equal(st.traj[1, hold], st.traj[1, -1])
+    # controls are recorded, zero once an episode has ended
+    assert st.ctrl.shape == (3, hold + 2, env.nu)
+    assert (st.ctrl[1, hold:] == 0).all()
+    # replaying the recorded controls reproduces the unfinished episode
+    for t in range(3):
+        assert torch.allclose(env.step(st.traj[:1, t], st.ctrl[:1, t]), st.traj[:1, t + 1], atol=1e-5)
+
+
+def test_controller_builder(env, x0):
+    from rloc.eval.arm import knots_for, make_push_controller, push_controller_psi
+
+    assert knots_for(5, 5) is None and knots_for(20, 5) == 5
+    cfg = {"mppi": {"num_samples": 4, "num_iters": 1, "noise_sigma": 0.1, "temperature": 0.02, "update": "best"},
+           "compare": {"knot_spacing": 5}, "eval": {"seed": 0},
+           "reward": {"push_point_weight": 5.0,
+                      "goal_only": {"block_to_target": 5, "palm_to_block": 0, "upright": 5, "table_contact": 5,
+                                    "effort": 0.01},
+                      "l2r": {"block_to_target": 5, "palm_to_block": 5, "upright": 5, "table_contact": 5,
+                              "effort": 0.01}}}
+    reward = PandaPush.default_reward()
+    targets = x0[:, 9:11] + 0.1
+    i_palm = reward._slices["palm_to_block"][0]
+    assert (push_controller_psi(cfg, env, reward, "L2R", targets)[:, i_palm] == 5).all()
+    assert (push_controller_psi(cfg, env, reward, "push-point", targets)[:, i_palm] == 0).all()
+    psi = push_controller_psi(cfg, env, reward, "push-point", targets)
+    u = make_push_controller(cfg, env, reward, "push-point", 2).act(x0, psi)
+    assert u.shape == (3, env.nu)
+    with pytest.raises(ValueError):
+        make_push_controller(cfg, env, reward, "V + L2R", 2)
 
 
 def test_feature_value(env, x0):

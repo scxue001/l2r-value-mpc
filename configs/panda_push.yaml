@@ -64,11 +64,31 @@ value:
   palm_weight_range: [2.0, 8.0]
   palm_zero_prob: 0.5
   holdout_box: {x: [0.60, 0.75], y: [0.15, 0.30]}
+  # Demonstrations (scripts/collect_push_demos.py) seed value iteration: the
+  # short-horizon controller never pushes the block, so without them V is
+  # never trained on pushing or on arriving at the target.
+  demo_frac: 0.25          # share of each round's states taken from the demonstrations
+  demo_return_weight: 0.5  # their target: (1 - w) y_MPC + w * remaining demonstration cost
+  demo_anchor_frac: 0.5    # share of anchor states that are final states of demonstrations
+  pretrain_steps: 3000     # fit V to demonstration costs before round 1 (0 = off)
+  pretrain_samples: 30000
   eval_every: 5
   eval_episodes: 8
   eval_steps: 150
   eval_horizon: 5
   heldout_states: 1024
+
+# Long-horizon demonstrations for value iteration (scripts/collect_push_demos.py).
+# Episodes run on the planner model (the model value iteration uses), with
+# targets from the training distribution (the held-out box is excluded).
+demos:
+  path: checkpoints/push_demos.pt
+  controller: push-point   # 94% success at H = 20 in the horizon sweep
+  horizon: 20
+  episodes: 256
+  chunk: 32                # episodes run in parallel; the file is saved after each chunk
+  max_steps: 250
+  seed: 7
 
 compare:
   value_ckpt: checkpoints/value_push.pt

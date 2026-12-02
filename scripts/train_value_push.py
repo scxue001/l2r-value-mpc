@@ -5,9 +5,15 @@ task-A reward, including palm_to_block = 0 (goal-only reward) and > 0 (the
 reward the L2R template writes).  Targets inside value.holdout_box are never
 used in training.
 
+Demonstrations (value.demo_frac > 0 or value.pretrain_steps > 0): successful
+long-horizon episodes from scripts/collect_push_demos.py (demos.path) seed the
+state mix, the anchor states and, before round 1, a fit of V to their costs.
+Run that script first.
+
 Every value.eval_every rounds: closed-loop success of the short-horizon MPC
-with V as terminal cost (goal-only reward, real model), and the Bellman
-residual |V(x) - y(x)| on held-out states.
+with V as terminal cost (goal-only reward, real model), the Bellman
+residual |V(x) - y(x)| on held-out states and, with demonstrations, how well V
+matches the demonstrations' remaining cost (correlation, mean error).
 
 Outputs: checkpoints/value_push.pt (the network), checkpoints/value_push.resume.pt
 (full training state, written after every round), results/push_value/{learning_curve.png, history.csv}
@@ -38,6 +44,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
 
+from rloc.core.demos import Demos
 from rloc.core.fvi import FittedValueIteration, FVIConfig
 from rloc.core.mppi import MPPI, MPCController, MPPIConfig
 from rloc.eval.arm import (make_push_envs, make_push_psi, make_push_value, push_normalization_states,
@@ -47,13 +54,14 @@ from rloc.runtime import atomic_save, setup_threads
 
 
 def make_value_psi_sampler(cfg, env, reward):
-    """(n, gen) -> psi [n, P]: target in the goal box minus the held-out box, random weights."""
+    """(n, gen, targets=None) -> psi [n, P]: random weights; target in the goal box minus the
+    held-out box, or the given targets [n, 2]."""
     vc, rw = cfg["value"], cfg["reward"]["goal_only"]
     c = env.cfg
     hb = vc["holdout_box"]
 
-    def sample(n, g):
-        out, have = [], 0
+    def sample(n, g, targets=None):
+        out, have = ([targets], n) if targets is not None else ([], 0)
         while have < n:
             t = torch.stack([c.goal_x[0] + (c.goal_x[1] - c.goal_x[0]) * torch.rand(2 * n, generator=g),
                              c.goal_y[0] + (c.goal_y[1] - c.goal_y[0]) * torch.rand(2 * n, generator=g)], -1)
@@ -82,7 +90,8 @@ def fvi_config(vc: dict) -> FVIConfig:
         anchor_states=vc["anchor_states"], rollout_frac=vc["rollout_frac"], rollout_starts=vc["rollout_starts"],
         rollout_steps=vc["rollout_steps"], rollout_horizon=vc["rollout_horizon"],
         rollout_buffer=vc["rollout_buffer"], return_states=vc.get("return_states", 0),
-        return_weight=vc.get("return_weight", 0.5), seed=vc["seed"], normalize=False)
+        return_weight=vc.get("return_weight", 0.5), demo_frac=vc.get("demo_frac", 0.0),
+        demo_return_weight=vc.get("demo_return_weight", 0.0), seed=vc["seed"], normalize=False)
 
 
 def value_controller(env, reward, cfg, net, horizon, seed=1):
@@ -102,6 +111,7 @@ def main():
     ap.add_argument("--threads", type=int, default=None, help="CPU threads (default: the job's allocation)")
     ap.add_argument("--resume", action="store_true", help="continue from <ckpt>.resume.pt if it exists")
     ap.add_argument("--init", default=None, help="warm start: initial network (and normalization) from a checkpoint")
+    ap.add_argument("--demos", default=None, help="demonstrations file (default: demos.path)")
     args = ap.parse_args()
     threads = setup_threads(args.threads)
     cfg = load_config(args.config)
@@ -119,13 +129,36 @@ def main():
     torch.manual_seed(vc["seed"])
 
     sample_psi = make_value_psi_sampler(cfg, plan, reward)
+    stage = lambda x, u, p: reward.stage_cost(plan, x, u, p)  # noqa: E731
     pool = plan.sample_states(vc["anchor_pool"], seeded(vc["seed"] + 10))  # arm states for the anchor
     i_palm = reward._slices["palm_to_block"][0]
 
+    demos = None
+    if vc.get("demo_frac", 0) > 0 or vc.get("pretrain_steps", 0) > 0 or vc.get("demo_anchor_frac", 0) > 0:
+        dpath = Path(args.demos or cfg["demos"]["path"])
+        dpath = dpath if dpath.is_absolute() else ROOT / dpath
+        if not dpath.exists():
+            sys.exit(f"{dpath} not found: collect it with  python scripts/collect_push_demos.py  "
+                     "(or set value.demo_frac, demo_anchor_frac and pretrain_steps to 0)")
+        demos = Demos.load(dpath)
+        print(f"demonstrations: {len(demos)} successful episodes, {demos.num_states} states ({dpath})", flush=True)
+
+    def demo_psi(targets, g):
+        return sample_psi(len(targets), g, targets=targets)
+
+    def sample_demos(n, g):
+        return demos.sample(n, g, demo_psi, stage)
+
     def goal_states(psi, g):
-        idx = torch.randint(0, len(pool), (len(psi),), generator=g)
-        x = plan.place_block(pool[idx], plan.target_from_psi(reward, psi)[:, :2])
-        psi = psi.clone()
+        n = len(psi)
+        n_demo = int(round(vc.get("demo_anchor_frac", 0.0) * n)) if demos is not None else 0
+        idx = torch.randint(0, len(pool), (n - n_demo,), generator=g)
+        x = plan.place_block(pool[idx], plan.target_from_psi(reward, psi[n_demo:])[:, :2])
+        psi = psi[n_demo:].clone()
+        if n_demo:  # final states of demonstrations; the target is where the block ended up
+            xd, _ = demos.final_states(n_demo, g)
+            x = torch.cat([xd, x])
+            psi = torch.cat([demo_psi(xd[:, plan.sl_box_pos][:, :2], g), psi])
         psi[:, i_palm] = 0.0  # with the palm term on, the cost at the target is not 0
         return x, psi
 
@@ -137,16 +170,28 @@ def main():
         net.net.load_state_dict(torch.load(args.init)["state_dict"])
         print(f"initialised from {args.init}", flush=True)
     elif resume is None:
-        xn = push_normalization_states(plan, 1024, 64, 30, seeded(vc["seed"] + 20))
-        net.set_normalization(xn, sample_psi(len(xn), seeded(vc["seed"] + 21)))
-    fvi = FittedValueIteration(plan, lambda x, u, p: reward.stage_cost(plan, x, u, p), net, fvi_config(vc),
-                               plan.sample_states, sample_psi, goal_states=goal_states, sample_starts=sample_starts)
+        gn = seeded(vc["seed"] + 20)
+        xn = push_normalization_states(plan, 1024, 64, 30, gn)
+        pn = sample_psi(len(xn), seeded(vc["seed"] + 21))
+        if demos is not None:  # pushing states: block velocities and contacts the other states lack
+            xd, pd, _ = demos.sample(1024, gn, demo_psi)
+            xn, pn = torch.cat([xn, xd]), torch.cat([pn, pd])
+        net.set_normalization(xn, pn)
+    fvi = FittedValueIteration(plan, stage, net, fvi_config(vc), plan.sample_states, sample_psi,
+                               goal_states=goal_states, sample_starts=sample_starts,
+                               sample_demos=sample_demos if demos is not None else None)
     if resume is not None:
         fvi.load_state_dict(resume["fvi"])
     elif args.init:  # the warm-started network is also V_0 for the first targets
         fvi.frozen = copy.deepcopy(net).eval()
         for p in fvi.frozen.parameters():
             p.requires_grad_(False)
+    elif demos is not None and vc.get("pretrain_steps", 0) > 0:  # V_0 := fit to the demonstrations' costs
+        t0 = time.perf_counter()
+        xd, pd, gd = demos.sample(vc["pretrain_samples"], seeded(vc["seed"] + 30), demo_psi, stage)
+        loss = fvi.pretrain(xd, pd, gd, vc["pretrain_steps"])
+        print(f"pretrained on {len(xd)} demonstration states: loss {loss:.4f}, mean cost {gd.mean():.3f} "
+              f"({time.perf_counter() - t0:.0f}s)", flush=True)
 
     # fixed evaluation sets
     g = seeded(vc["seed"] + 100)
@@ -154,6 +199,8 @@ def main():
     psi_eval = make_push_psi(plan, reward, t_eval, cfg["reward"]["goal_only"])
     x_held = plan.sample_states(vc["heldout_states"], g)
     p_held = sample_psi(vc["heldout_states"], g)
+    if demos is not None:  # fixed demonstration states with their remaining cost
+        x_demo, p_demo, g_demo = demos.sample(1024, g, demo_psi, stage)
 
     rows = resume["rows"] if resume else []
 
@@ -169,6 +216,11 @@ def main():
             y = fvi.compute_targets(x_held, p_held)  # frozen copy == the net just fitted
             m["bellman_mae"] = (net_(x_held, p_held) - y).abs().mean().item()
             m["target_mean_heldout"] = y.mean().item()
+            if demos is not None:
+                with torch.no_grad():
+                    v = net_(x_demo, p_demo)
+                m["demo_corr"] = torch.corrcoef(torch.stack([v, g_demo]))[0, 1].item()
+                m["demo_mae"] = (v - g_demo).abs().mean().item()
             ctrl = value_controller(plan, reward, cfg, fvi.frozen, vc["eval_horizon"])
             st = run_push_episodes(real, reward, ctrl, x_eval, psi_eval, vc["eval_steps"])
             s = st.summary(real.dt)
@@ -190,7 +242,7 @@ def main():
         w = csv.DictWriter(f, keys)
         w.writeheader()
         w.writerows(rows)
-    fig, ax = plt.subplots(1, 3, figsize=(13, 3.6))
+    fig, ax = plt.subplots(1, 4 if demos is not None else 3, figsize=(17 if demos is not None else 13, 3.6))
     it = [r["iteration"] for r in rows]
     ax[0].plot(it, [r["target_mean"] for r in rows])
     ax[0].set(xlabel="round", ylabel="mean target y", title="value targets")
@@ -201,6 +253,10 @@ def main():
     ax[2].plot([r["iteration"] for r in ev], [r["moved"] for r in ev], "s--", label="block moved")
     ax[2].set(xlabel="round", ylim=(-0.05, 1.05), title=f"closed loop, H = {vc['eval_horizon']}, goal-only reward")
     ax[2].legend()
+    if demos is not None:
+        ax[3].plot([r["iteration"] for r in ev], [r["demo_corr"] for r in ev], "o-")
+        ax[3].set(xlabel="round", ylabel="corr(V, G)", ylim=(-0.05, 1.05),
+                  title="V vs. demonstration cost-to-go")
     fig.tight_layout()
     fig.savefig(out / "learning_curve.png", dpi=120)
     plan.close()
