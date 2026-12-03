@@ -12,3 +12,4 @@ checkpoints/
 logs/*
 !logs/.gitkeep
 *.tmp
+*.tar.gz

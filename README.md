@@ -341,44 +341,37 @@ What the sweep shows:
 
 ### Learned value: not working yet
 
-The same fitted value iteration runs on task A (`scripts/train_value_push.py`). One network V_θ(x; ψ) is trained over random targets and random `block_to_target` and `palm_to_block` weights (`palm_to_block` = 0 half the time), so it serves both the goal-only and L2R ψ.
+The same fitted value iteration runs on task A (`scripts/train_value_push.py`). One network V_θ(x; ψ) is trained over random targets and random `block_to_target` and `palm_to_block` weights (`palm_to_block` = 0 half the time), so it serves both the goal-only and L2R ψ. Success is measured at H = 5 with the goal-only reward, on 8 evaluation episodes every 5 rounds.
 
-**Plain value iteration fails.** Three runs of 16–24 rounds give **0% success at H = 5** with the goal-only reward (8 evaluation episodes every 5 rounds), and the arm moves the block in at most 3 of the 8 episodes:
+**What was tried:**
 
-| run | success | block moved | median final error |
-|---|---|---|---|
-| no return targets (16 rounds) | 0 | 3 / 8 | 15–21 cm |
-| return weight 0.5 (20 rounds, cluster) | 0 | 0 / 8 | 21 cm |
-| return weight 1.0 (24 rounds, cluster) | 0 | 1 / 8 | 21–23 cm |
+| attempt | result | why it did not work |
+|---|---|---|
+| raw MuJoCo state as the input of V | V barely changes with the palm–block distance | the distance is a nonlinear function of the joint angles that the network did not pick up; replaced by 33 task-relative features (block − target, palm − block, block orientation and velocity, joint velocities, q_ref − q, contact flags) |
+| absolute positions among the features | the palm drifts into low-V pockets of joint space | V extrapolates badly in unvisited arm poses; absolute positions removed |
+| input normalisation from uniformly sampled states | inputs up to 86 standard deviations on real episodes, V nearly constant | sampled states are at rest, so velocity features hardly vary; now normalised on random and closed-loop states, with a floor on the standard deviation |
+| quadratic tilt penalty | targets explode (mean 578) | one tipped block dominates the regression; now capped and L2-normed |
+| plain value iteration (MPC targets), 16 rounds | 0% success, block moved in 3 / 8 | each target is the minimum over 128 sampled plans, so it is biased low (start states about 3× below the real cost), and the MPC steers into the states where V is too optimistic |
+| + closed-loop returns as targets (weight 0.5), 20 rounds | 0% success, block moved in 0 / 8 | the returns are measured on the current controller, which never pushes, so they say nothing about pushing |
+| + closed-loop returns only (weight 1.0), 24 rounds | 0% success, block moved in 1 / 8 (wrong way) | same |
 
-**Why: V is wrong exactly where pushing happens.** Along episodes of a controller that succeeds (push-point at H = 20, 7 of 8 successful), the learned V was compared with the cost the episode really had left (G):
+**The common cause: V is never trained on pushing.** Along episodes of a controller that succeeds (push-point at H = 20, 7 of 8 successful), the learned V was compared with the cost the episode really had left (G):
 
-| | no return targets, round 16 | return weight 0.5 (warm-started from the left), round 6 |
+| | no return targets, round 16 | return weight 0.5, round 6 |
 |---|---|---|
 | correlation of V with G on visited states | 0.25 | 0.11 |
 | V once the block rests at the target (G = 0) | 0.14–0.90 | 0.42–1.45 |
 | V while the palm pushes the block (around 0.8 s) | jumps up to 2.4 | jumps up to 25 |
-| change of V over the first 0.8 s (G falls by 0.55) | +0.07 | +4.18 |
 
-* V rises when the palm touches the block, so the short-horizon MPC keeps the arm away.
-* V does not fall to 0 when the block reaches the target, so start and finish look almost alike.
-* The states that matter are never in the training set. Training states are random arm poses, or come from closed-loop runs of a controller that never pushes. In the toy, uniform sampling still drew states in front of the door; here it essentially never produces a pushing arm.
+V rises when the palm touches the block, so the short-horizon MPC keeps the arm away, and V does not fall to 0 at the target, so start and finish look almost alike. Training states are random arm poses or come from a controller that never pushes, so pushing states are essentially never in the training set. In the toy, uniform sampling still drew states in front of the door.
 
-**Seeding value iteration with demonstrations** (`rloc/core/demos.py`, results pending). A long-horizon controller that does push (push-point at H = 20) is run once, offline, on 256 training episodes (`scripts/collect_push_demos.py`, on the planner model). Its successful episodes are used three ways:
+**Seeding value iteration with demonstrations** (`rloc/core/demos.py`, results pending). A long-horizon controller that does push (push-point at H = 20) is run once, offline, on 256 training episodes (`scripts/collect_push_demos.py`, on the planner model). 242 succeed, giving 16,184 states, half of them with the palm on the block. The successful episodes are used three ways:
 
 * **States:** a quarter of each round's states come from them (`value.demo_frac`). Their targets are still the short-horizon MPC targets with V_k under the sampled ψ, mixed half and half with the demonstration's own remaining cost (`demo_return_weight`). That cost is an upper bound on the optimal cost-to-go and counters the low bias of the MPC targets.
 * **Relabelling:** the remaining cost is recomputed along the stored states and controls for each sampled ψ, so one set of episodes serves every target weight and the goal-only and L2R weightings.
 * **Anchor and warm start:** half of the anchor states are final states of successful episodes, with the target where the block came to rest (`demo_anchor_frac`). Before round 1, V is fitted to the demonstrations' remaining costs (`pretrain_steps`).
 
-The controller at run time is still the short-horizon MPC with V. The long-horizon controller only provides training states and costs. The evaluation also reports the correlation of V with the demonstrations' remaining cost (`demo_corr`), the check above.
-
-Earlier fixes that made it this far:
-
-* **V needs task-relative inputs.** With the raw MuJoCo state as input, V barely changes with the palm–block distance. The network now takes 33 task-relative features: block − target, palm − block, block orientation and velocity, arm joint velocities, q_ref − q, and contact flags. Absolute positions were removed because the controller steered the palm into low-V pockets of the joint space.
-* **Normalisation needs representative states.** Normalising by uniformly sampled states gave inputs of up to 86 standard deviations on real episodes. The statistics now come from a mix of random and closed-loop states, with a floor on the standard deviation.
-* **The quadratic tilt penalty made targets explode** (a mean of 578). It is now capped and L2-normed like the other terms.
-* **Underestimation.** Each target is the minimum over 128 sampled plans, so it is biased low. The bias compounds over rounds: in the run without return targets, the value of start states ended up about 3× below the closed-loop cost actually obtained. The MPC then exploits the states where V is too optimistic. Mixing in closed-loop returns as targets (`value.return_states`, `return_weight` = 0.5) reduces the gap but has not fixed it after 6 rounds.
-* **Cost.** A round takes 3–5 minutes on the laptop (about 2 minutes on 24 cluster CPUs), so a 40-round run is 1.5–3 hours. `hpc/train_value_push.sbatch` runs it on a cluster.
+The controller at run time is still the short-horizon MPC with V; the long-horizon controller only provides training states and costs. The evaluation also reports the correlation of V with the demonstrations' remaining cost (`demo_corr`), the check above. A round takes about 2 minutes on 24 cluster CPUs (3–5 on the laptop), and collecting the demonstrations about 30 minutes.
 
 ## Setup and reproduction
 
