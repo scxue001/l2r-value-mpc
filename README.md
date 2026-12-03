@@ -266,7 +266,7 @@ The first arm task from the proposal: a Franka Panda with a closed gripper pushe
 | Control | u = joint-target velocity, \|u\|∞ ≤ 1 rad/s, every 0.04 s. The position-servo target q_ref is part of the state, so u = 0 holds the arm. |
 | Models | The MPC plans on a 5 ms model without link0–5 or floor collisions. Episodes run on a 2 ms "real" model with every collision. |
 | Episodes | block starts in x ∈ [0.45, 0.65], y ∈ [−0.15, 0.15]; target 10–25 cm away, inside x ∈ [0.40, 0.75], y ∈ [−0.30, 0.30]; at most 250 steps (10 s) |
-| Success | block within 2 cm of the target in xy and tilted less than 10°, held for 0.5 s (the HW4 rule) |
+| Success | HW4 specifies a 0.5 s hold within 2 cm of the target in xy with tilt below 10°. The reported runs use 12 consecutive 40 ms steps (0.48 s) because the evaluator rounds 12.5 steps to 12. |
 | Sampler | every controller uses 256 samples and 1 iteration per control step, σ = 0.5 rad/s, best-sample update |
 
 **Reward.** The terms follow the L2R manipulation API: the original paper gives the LLM `set_l2_distance_reward(A, B)` with L2 norms and a default weight of 5. The public L2R code only covers the quadruped, so the arm terms are rebuilt from the paper.
