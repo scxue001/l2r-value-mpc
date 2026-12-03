@@ -16,7 +16,9 @@ residual |V(x) - y(x)| on held-out states and, with demonstrations, how well V
 matches the demonstrations' remaining cost (correlation, mean error).
 
 Outputs: checkpoints/value_push.pt (the network), checkpoints/value_push.resume.pt
-(full training state, written after every round), results/push_value/{learning_curve.png, history.csv}
+(full training state, written after every round), checkpoints/value_push_r<k>.pt
+(a copy of the network at every evaluated round k: training can swing back and
+forth, so the last round is not always the best), results/push_value/{learning_curve.png, history.csv}
 
 Usage: python scripts/train_value_push.py [--config configs/panda_push.yaml] [--iterations N]
        [--threads N] [--resume]
@@ -204,9 +206,12 @@ def main():
 
     rows = resume["rows"] if resume else []
 
-    def save():
-        atomic_save({"net_config": net.net.config(), "state_dict": net.net.state_dict(), "features": "push_v1",
-                     "history": rows, "value_cfg": vc}, ckpt)
+    def save(snapshot: bool = False):
+        state = {"net_config": net.net.config(), "state_dict": net.net.state_dict(), "features": "push_v1",
+                 "history": rows, "value_cfg": vc}
+        atomic_save(state, ckpt)
+        if snapshot:  # e.g. checkpoints/value_push_r15.pt
+            atomic_save(state, ckpt.with_name(f"{ckpt.stem}_r{rows[-1]['iteration']}{ckpt.suffix}"))
         atomic_save({"fvi": fvi.state_dict(), "rows": rows}, resume_path)
 
     def callback(log, net_):
@@ -230,7 +235,7 @@ def main():
             m["eval_s"] = time.perf_counter() - t0
         rows.append({"iteration": log.iteration, "target_mean": log.target_mean, "loss": log.train_loss,
                      "seconds": log.seconds, **m})
-        save()
+        save(snapshot="success" in m)
         return m
 
     t0 = time.perf_counter()

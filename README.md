@@ -437,6 +437,7 @@ sbatch hpc/train_value_push.sbatch
 
 * The job runs with 24 CPUs for up to 8 h. Edit the `#SBATCH` lines for your cluster.
 * After every round it writes `checkpoints/value_push.pt` (the network) and `checkpoints/value_push.resume.pt` (the full training state).
+* At every evaluated round k it also keeps a copy of the network, `checkpoints/value_push_r<k>.pt`. Training can swing back and forth, so the last round is not always the best; compare the snapshots with `compare_push.py --ckpt`.
 * The script runs with `--resume`. If the job hits its time limit, submitting it again continues from the last finished round. To queue a continuation automatically: `sbatch --dependency=afterany:<jobid> hpc/train_value_push.sbatch`.
 
 **Comparison:**
