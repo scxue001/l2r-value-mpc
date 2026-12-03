@@ -4,7 +4,9 @@
 
 ROB-GY 6323 project: short-horizon MPC for multi-stage manipulation.
 
-* An LLM writes the parameters ψ of an L2R-style reward.
+Second preliminary report: [IEEE PDF](docs/second-preliminary-report.pdf) · [LaTeX source](docs/second-preliminary-report.tex).
+
+* The current experiments use hand-written parameters ψ of an L2R-style reward. The planned language interface will generate ψ from an instruction.
 * A sampling MPC optimises that reward.
 * A learned terminal value V_θ(x; ψ) lets the MPC solve multi-stage tasks with a short horizon.
 

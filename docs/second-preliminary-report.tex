@@ -1,0 +1,82 @@
+% Compile from docs/ with latexmk -pdf second-preliminary-report.tex (IEEEtran).
+\documentclass[conference,letterpaper]{IEEEtran}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../results/push_compare/}}
+\title{Learning a Terminal Value for MPC\\
+with Language-to-Rewards Objectives}
+\author{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A robot may need to move away from its target before it can reach it. We test whether a learned terminal cost can guide short-horizon planning in a key-and-door task and in simulated tabletop pushing. On the latter, the value increases five-step success from 2 to 12 of 16 episodes at about 30\,ms per control step. Both experiments use hand-written reward parameters. Language-to-reward translation remains a separate milestone.
+\end{abstract}
+
+\section{Introduction}
+Consider the instruction to push a block to a target. Initially, the gripper can move while the block stays still. A planner that looks ahead only until just before contact sees the same block position for many different actions. Extending the plan can reveal the push, but simulating more steps costs time at every control update.
+
+A terminal value estimates the remaining cost from the end of a candidate plan. We ask whether it improves success at a fixed sampling budget, generalizes to new targets and fits the control period. The toy task has a computable reference value. The simulated Franka Panda tests the same idea with contact dynamics.
+
+\section{AI \& Society}
+Lecture~1 asks who benefits from optimal control and who bears its costs. Lecture~8 invites us to consider care robots~\cite{course}. A person with limited reach could use a tabletop arm to bring an object within reach. But a carer and the person using the arm may disagree about which objects can move. The interface should let the user identify the object and destination, preview the motion, and stop or decline it. A user study should count unwanted moves and requests for help alongside successful moves.
+
+In simulation, adding palm-to-block attraction to the value-guided controller increased mean arm--table contact from about 5 to 32 steps per episode at a five-step horizon. Contact duration alone cannot tell us how hard the arm hit the table. Someone sharing that workspace would bear the cost of an unintended sweep. Before a physical trial, we would test cluttered scenes, measure contact forces, and enforce workspace and force limits independently of the learned cost. A user should retain access to human assistance when the robot fails.
+
+\section{Related Work and Course Connections}
+Yu et al.\ translate language into parameters of a reward and use model predictive control (MPC) to generate motion~\cite{l2r}. We use their reward interface as a starting point and vary the terminal cost while holding the written objective fixed. Howell et al.'s predictive sampling evaluates candidate action sequences with a simulator~\cite{mjpc}. This applies the derivative-free optimization and receding-horizon control in Lecture~6. Jordana et al.\ learn a terminal cost through value iteration and trajectory optimization~\cite{jordana}. We use a sampling planner to generate targets for a value conditioned on the reward parameters. The training update implements Bellman's principle from Lectures~7--8, and the tabletop scene and success criterion build on Homework~4~\cite{course}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.82\textwidth]{horizon_sweep.png}
+  \caption{Panda pushing on 16 unseen targets outside the held-out region. The panels show closed-loop success and mean wall-clock time per control step on an Apple M4. At $H=5$ the plan spans 0.2\,s of simulated motion. With the goal-only objective and learned value, choosing and executing one simulated step takes 30\,ms on average, within the 40\,ms control period.}
+  \label{fig:sweep}
+\end{figure*}
+
+\section{Methodology}
+The reward interface encodes named terms, their weights and targets in a vector $\psi$. We implement rewards as costs to minimize. For candidate actions $u_0,\dots,u_{H-1}$ and predicted states $x_1,\dots,x_H$, the planner scores each sequence by
+\begin{equation}
+  J_H = \sum_{t=0}^{H-1} c_\psi(x_{t+1},u_t) + V_\theta(x_H;\psi).
+\end{equation}
+It executes the first action of the lowest-cost sample, shifts the plan and replans from the next state. Setting $V=0$ recovers the reward-only baseline. For fitted value iteration, we run short plans with the previous value, then fit a neural network to their best estimated costs. Each network outputs half the squared norm of a learned vector so its prediction is nonnegative. A loss term anchors the estimate near zero at the goal.
+
+In the toy room, a point must touch a switch to open a gap in a wall before going to its target. Its cost contains only goal distance and control effort. We mix random states with states visited by the controller and retain past visits in a replay buffer. When the controller learns the detour, the buffer preserves examples of getting stuck at the door. Grid-based dynamic programming supplies a reference for both value error and control performance.
+
+For pushing, the planner uses a simplified 5\,ms MuJoCo model. A second simulation executes the action with 2\,ms physics steps and full collision geometry. The controller updates every 40\,ms. The goal-only cost penalizes block distance to the target, tilt, arm--table contact and effort. A second weighting, called L2R in Fig.~\ref{fig:sweep}, also attracts the palm to the block. A hand-designed baseline targets the face of the block opposite the destination.
+
+Early short-horizon rollouts rarely produced a useful push. We seeded training with 242 successful demonstrations from 256 offline episodes of the hand-designed controller at $H=20$. We used their visited states and remaining costs, including end states as goal anchors. We vary the target and reward weights during training. Five independently initialized networks learn from task-relative inputs such as palm--block displacement. We add one ensemble standard deviation to their mean cost so the planner assigns a higher cost to states where the estimates disagree.
+
+\section{Experiments and Preliminary Results}
+\subsection{Does the value recover a missing intermediate action?}
+We tested ten unseen toy goals over 50 episodes, with 256 candidate plans and one update per control step for every controller. Table~\ref{tab:toy} shows the effect of giving the planner different information about the switch. Static attraction can keep pulling the point back after it has opened the door. Turning that attraction off by hand helps. The learned terminal cost achieved 46 successes using the original goal and effort terms. On a separate set of 50 episodes with goals in a region excluded during training, it reached all 50 at the same horizon.
+
+\begin{table}[ht]
+  \centering
+  \caption{Key-and-door success on unseen goals at $H=5$}
+  \label{tab:toy}
+  \begin{tabular}{lr}
+    \hline
+    Planner & Successful episodes \\ \hline
+    Goal and effort alone & 0/50 \\
+    Constant attraction to switch & 0/50 \\
+    Attraction until switch opens & 35/50 \\
+    Learned terminal value & 46/50 \\
+    Exact grid terminal value & 50/50 \\ \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Can the arm push within its control period?}
+All controllers saw the same 16 starting configurations and targets at each horizon and used 256 samples per step. Success required the block to stay within 2\,cm of its target with tilt below $10^\circ$ for 0.5\,s during a 10\,s episode. A separate 32-episode evaluation selected training round 20 for the ensemble. At $H=5$, adding the value increased goal-only success from 2/16 to 12/16 and reduced median final error from 16.0 to 1.2\,cm. Both controllers averaged about 30\,ms per step. On 16 targets in the held-out region, the corresponding success counts were 1 and 12.
+
+At $H=10$, the goal-only controller with the value succeeded in all 16 main-set episodes, but averaged 66\,ms per step. The hand-designed push-point controller reached 15/16 at $H=20$ and took 208\,ms per step. At $H=40$, goal-only MPC reached 15/16 and the value-guided version reached 14/16 (Fig.~\ref{fig:sweep}). One arm episode changes the reported rate by 6.25 percentage points. These small sets and mean timings leave uncertainty about performance on new layouts and about individual missed deadlines.
+
+\section{Conclusion}
+A learned terminal cost helped both controllers take an intermediate action within a short plan. The five-step arm controller met its control period on average and still failed on four of sixteen unseen pushes. A next experiment would compare hand-written and language-generated rewards on matched instructions and starts to distinguish translation errors from planning failures. Repeated seeds and low-weight toy goals merit further tests. Opening a drawer and placing a block inside remain proposed extensions.
+
+\begin{thebibliography}{4}
+\bibitem{course} L. Righetti, \emph{Reinforcement Learning and Optimal Control for Autonomous Systems I}, ROB-GY 6323, New York University, Lectures 1, 6--8 and Homework 4, course materials.
+\bibitem{l2r} W. Yu et al., \href{https://proceedings.mlr.press/v229/yu23a.html}{“Language to rewards for robotic skill synthesis,”} in \emph{Proc. Conf. on Robot Learning}, 2023, pp.~374--404.
+\bibitem{mjpc} T. Howell et al., \href{https://arxiv.org/abs/2212.00541}{“Predictive sampling: Real-time behaviour synthesis with MuJoCo,”} arXiv:2212.00541, 2022.
+\bibitem{jordana} A. Jordana et al., \href{https://arxiv.org/abs/2502.06760}{“Infinite-horizon value function approximation for model predictive control,”} arXiv:2502.06760, 2025.
+\end{thebibliography}
+\end{document}
