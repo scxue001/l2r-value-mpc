@@ -1,0 +1,4 @@
+# Third-party code, kept unmodified: the MuJoCo Menagerie Franka Panda model and meshes (Apache-2.0,
+# see assets/franka_emika_panda/LICENSE). Marked vendored so GitHub leaves it out of the language
+# statistics and treats it as external code.
+assets/franka_emika_panda/** linguist-vendored
