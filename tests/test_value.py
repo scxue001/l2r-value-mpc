@@ -111,3 +111,45 @@ def test_fvi_closed_loop_returns():
     assert torch.allclose(G[:, -1], torch.zeros(4))
     fvi.run(verbose=False)
     assert len(fvi.history) == 2
+
+
+def test_ensemble_value_net():
+    from rloc.core.value_net import EnsembleValueNet, FeatureValue, value_from_checkpoint
+
+    net = EnsembleValueNet(3, 2, hidden=(16,), out_dim=4, members=4, kappa=2.0)
+    x, psi = torch.randn(6, 3), torch.randn(6, 2)
+    mv = net.member_values(x, psi)
+    assert mv.shape == (4, 6)
+    assert torch.allclose(net(x, psi), mv.mean(0) + 2.0 * mv.std(0, unbiased=False))
+    assert mv.std(0).mean() > 0  # independent initialisations disagree
+    split = net.member_values_split(torch.stack([x] * 4), torch.stack([psi] * 4))
+    assert torch.allclose(split, mv)
+    loaded = value_from_checkpoint({"state_dict": net.state_dict(), "net_config": net.config()})
+    assert isinstance(loaded, EnsembleValueNet) and torch.allclose(loaded(x, psi), net(x, psi))
+    assert isinstance(value_from_checkpoint({"state_dict": ValueNet(3, 2).state_dict(),
+                                             "net_config": ValueNet(3, 2).config()}), ValueNet)
+    fv = FeatureValue(net, lambda x, p: (x, p))
+    assert fv.num_members == 4 and fv.member_values(x, psi).shape == (4, 6)
+
+
+def test_fvi_learns_line_value_with_ensemble():
+    from rloc.core.value_net import EnsembleValueNet
+
+    env = Line()
+    stage = lambda x, u, p: ((x - p) ** 2).sum(-1) * env.dt  # noqa: E731
+    net = EnsembleValueNet(1, 1, hidden=(32, 32), out_dim=8, members=3, kappa=1.0)
+    cfg = FVIConfig(iterations=8, states_per_iter=512,
+                    target=MPPIConfig(horizon=5, num_samples=64, num_iters=2, noise_sigma=1.0, update="best"),
+                    train_steps=300, batch_size=256, lr=3e-3, anchor_states=64)
+    fvi = FittedValueIteration(env, stage, net, cfg,
+                               sample_states=lambda n, g: 2 * torch.rand(n, 1, generator=g) - 1,
+                               sample_psi=lambda n, g: torch.zeros(n, 1),
+                               goal_states=lambda psi, g: psi.clone())
+    fvi.run(verbose=False)
+    xs, p = torch.tensor([[0.0], [0.5], [1.0]]), torch.zeros(1)
+    v = net(xs, p)
+    assert v[0] < 0.03 and v[0] < v[1] < v[2] and 0.2 < v[2] < 0.6
+    # inside the training range the members agree; far outside it they disagree more
+    inside = net.member_values(xs, p).std(0).mean()
+    outside = net.member_values(torch.tensor([[4.0], [-4.0]]), p).std(0).mean()
+    assert outside > 3 * inside

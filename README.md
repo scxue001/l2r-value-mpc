@@ -23,8 +23,8 @@ This repository contains the toy problem (key and door), task A on a simulated F
   * reward + learned value;
   * reward + exact value.
 * **Evaluation:** closed-loop success, stages completed, steps, cost and time per step, plus value error against the exact solution.
-* **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. The baselines are compared at horizons 1–40; they need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. Plain value iteration does not work on this task: the short-horizon controller never pushes the block, so V is never trained on pushing. Value iteration seeded with long-horizon demonstrations is implemented; its results are pending. See [Task A](#task-a-push-a-block-to-a-target).
-* **Tests:** 51 unit tests covering the reward API, MPC, both environments, shaping, exact value, value iteration, demonstrations, arm episodes, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
+* **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. The baselines are compared at horizons 1–40; they need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. Plain value iteration does not work on this task: the short-horizon controller never pushes the block, so V is never trained on pushing. Seeding it with long-horizon demonstrations makes the arm reach and push the block, but the planner then exploits wrong values far from the data; a pessimistic value ensemble against that is implemented, results pending. See [Task A](#task-a-push-a-block-to-a-target).
+* **Tests:** 53 unit tests covering the reward API, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
 
 ## Toy problem
 
@@ -365,13 +365,24 @@ The same fitted value iteration runs on task A (`scripts/train_value_push.py`). 
 
 V rises when the palm touches the block, so the short-horizon MPC keeps the arm away, and V does not fall to 0 at the target, so start and finish look almost alike. Training states are random arm poses or come from a controller that never pushes, so pushing states are essentially never in the training set. In the toy, uniform sampling still drew states in front of the door.
 
-**Seeding value iteration with demonstrations** (`rloc/core/demos.py`, results pending). A long-horizon controller that does push (push-point at H = 20) is run once, offline, on 256 training episodes (`scripts/collect_push_demos.py`, on the planner model). 242 succeed, giving 16,184 states, half of them with the palm on the block. The successful episodes are used three ways:
+**Seeding value iteration with demonstrations** (`rloc/core/demos.py`). A long-horizon controller that does push (push-point at H = 20) is run once, offline, on 256 training episodes (`scripts/collect_push_demos.py`, on the planner model). 242 succeed, giving 16,184 states, half of them with the palm on the block. The successful episodes are used three ways:
 
 * **States:** a quarter of each round's states come from them (`value.demo_frac`). Their targets are still the short-horizon MPC targets with V_k under the sampled ψ, mixed half and half with the demonstration's own remaining cost (`demo_return_weight`). That cost is an upper bound on the optimal cost-to-go and counters the low bias of the MPC targets.
 * **Relabelling:** the remaining cost is recomputed along the stored states and controls for each sampled ψ, so one set of episodes serves every target weight and the goal-only and L2R weightings.
 * **Anchor and warm start:** half of the anchor states are final states of successful episodes, with the target where the block came to rest (`demo_anchor_frac`). Before round 1, V is fitted to the demonstrations' remaining costs (`pretrain_steps`).
 
 The controller at run time is still the short-horizon MPC with V; the long-horizon controller only provides training states and costs. The evaluation also reports the correlation of V with the demonstrations' remaining cost (`demo_corr`), the check above. A round takes about 2 minutes on 24 cluster CPUs (3–5 on the laptop), and collecting the demonstrations about 30 minutes.
+
+**Result: the arm now pushes, but training swings.** The demonstrations fixed V on pushing states (`demo_corr` 0.65–0.70, against 0.11–0.25 before), and the H = 5 controller reaches and pushes the block in many episodes. Success stays at 0–1 of 8, and the share of episodes that push swings from round to round:
+
+| run | block moved at rounds 5 / 10 / 15 / 20 / 25 | success |
+|---|---|---|
+| demonstrations, return weight 0.5 | 6 / 0 / 7 / 3 / 2 of 8 | 0–1 of 8 |
+| demonstrations, return weight 1.0 | 3 / 0 of 8 (stopped at round 10) | 0 of 8 |
+
+Running the round-10 controller shows why. Along the demonstrations V is accurate (it matches the remaining cost and decreases toward the block in 80–88% of episodes). But the controller swings the palm up to 80 cm above the table or past its edge, and V calls those states cheap (0.1–0.5, below its value at the start). They are unlike any training state, so the network extrapolates, and the sampling MPC finds such states because it takes the best of 256 plans. Their targets are again minima over plans into similar states, so the replay buffer corrects one region and the planner finds another.
+
+**Pessimistic ensemble** (results pending). V is now the mean plus κ times the spread of 5 independently initialised networks (`value.ensemble_members`, `ensemble_kappa` = 1). Each member is fitted to its own minibatches. On states like the training data the members agree; on states unlike any of it they disagree, so the pessimistic value is high there, and the planner stops heading for them. The targets use the same pessimistic value, so a wrongly low value cannot seed the next round. The evaluation reports the mean spread on held-out random states and on demonstration states (`spread_heldout`, `spread_demo`).
 
 ## Setup and reproduction
 
@@ -496,7 +507,7 @@ rloc/
   core/
     reward_api.py   L2R-style reward: named residual terms, psi = [w, params] per term
     mppi.py         batched sampling MPC (MPPI / predictive sampling), knots, terminal cost
-    value_net.py    V(x, psi) = 1/2 ||r(x, psi)||^2, tanh MLP, fixed input normalisation
+    value_net.py    V(x, psi) = 1/2 ||r(x, psi)||^2, tanh MLP, fixed input normalisation; pessimistic ensemble
     fvi.py          fitted value iteration: MPC targets, anchor, on-policy states, replay buffer
     demos.py        long-horizon demonstrations: seed states, relabelled costs, anchor states
   envs/

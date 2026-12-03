@@ -11,7 +11,7 @@ import torch
 
 from rloc.core.mppi import MPPI, MPCController, MPPIConfig
 from rloc.core.reward_api import Reward
-from rloc.core.value_net import FeatureValue, ValueNet
+from rloc.core.value_net import EnsembleValueNet, FeatureValue, ValueNet, value_from_checkpoint
 from rloc.envs.panda_push import PandaPush, PandaPushConfig
 from rloc.eval.common import seeded
 
@@ -82,8 +82,12 @@ def push_value_features(env: PandaPush, reward: Reward):
     return features
 
 
-def make_push_value(env: PandaPush, reward: Reward, hidden, out_dim, min_std: float = 0.02) -> FeatureValue:
-    net = ValueNet(PandaPush.VALUE_FEATURE_DIM, len(reward.terms), hidden=hidden, out_dim=out_dim)
+def make_push_value(env: PandaPush, reward: Reward, hidden, out_dim, min_std: float = 0.02,
+                    members: int = 1, kappa: float = 1.0) -> FeatureValue:
+    """Task-A value on task-relative features; members > 1 gives a pessimistic ensemble (mean + kappa * std)."""
+    dims = (PandaPush.VALUE_FEATURE_DIM, len(reward.terms))
+    net = (EnsembleValueNet(*dims, hidden=hidden, out_dim=out_dim, members=members, kappa=kappa) if members > 1
+           else ValueNet(*dims, hidden=hidden, out_dim=out_dim))
     return FeatureValue(net, push_value_features(env, reward), min_std=min_std)
 
 
@@ -109,7 +113,7 @@ def push_normalization_states(env: PandaPush, n_random: int, n_starts: int, step
 
 def load_push_value(path, env: PandaPush, reward: Reward) -> FeatureValue:
     ckpt = torch.load(path)
-    return FeatureValue(ValueNet.from_checkpoint(ckpt), push_value_features(env, reward)).eval()
+    return FeatureValue(value_from_checkpoint(ckpt), push_value_features(env, reward)).eval()
 
 
 @dataclass

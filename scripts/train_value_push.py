@@ -167,7 +167,8 @@ def main():
     def sample_starts(n, g):
         return plan.sample_start_states(n, g, settle_steps=0)
 
-    net = make_push_value(plan, reward, vc["hidden"], vc["out_dim"], vc["min_std"])  # task-relative features
+    net = make_push_value(plan, reward, vc["hidden"], vc["out_dim"], vc["min_std"],  # task-relative features
+                          members=vc.get("ensemble_members", 1), kappa=vc.get("ensemble_kappa", 1.0))
     if resume is None and args.init:
         net.net.load_state_dict(torch.load(args.init)["state_dict"])
         print(f"initialised from {args.init}", flush=True)
@@ -226,6 +227,11 @@ def main():
                     v = net_(x_demo, p_demo)
                 m["demo_corr"] = torch.corrcoef(torch.stack([v, g_demo]))[0, 1].item()
                 m["demo_mae"] = (v - g_demo).abs().mean().item()
+            if hasattr(net_, "member_values"):  # ensemble spread: small on familiar states, large elsewhere
+                with torch.no_grad():
+                    m["spread_heldout"] = net_.member_values(x_held, p_held).std(0).mean().item()
+                    if demos is not None:
+                        m["spread_demo"] = net_.member_values(x_demo, p_demo).std(0).mean().item()
             ctrl = value_controller(plan, reward, cfg, fvi.frozen, vc["eval_horizon"])
             st = run_push_episodes(real, reward, ctrl, x_eval, psi_eval, vc["eval_steps"])
             s = st.summary(real.dt)

@@ -35,6 +35,11 @@ value:
   hidden: [256, 256, 256]
   out_dim: 64
   min_std: 0.1          # floor on the input std of near-constant features
+  # Pessimistic ensemble: V = mean + kappa * std over independently initialised
+  # networks.  The short-horizon MPC otherwise steers into states where a single
+  # network is wrongly low (arm far from the block); there the members disagree.
+  ensemble_members: 5    # 1 = a single network
+  ensemble_kappa: 1.0
   iterations: 40
   states_per_iter: 2048
   rollout_frac: 0.5

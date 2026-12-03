@@ -186,15 +186,22 @@ class FittedValueIteration:
         cfg, n = self.cfg, len(x)
         self.net.train()
         running = 0.0
+        ensemble = hasattr(self.net, "member_values_split")
         for step in range(steps or cfg.train_steps):
-            idx = torch.randint(0, n, (min(cfg.batch_size, n),), generator=self.gen)
-            loss = ((self.net(x[idx], psi[idx]) - y[idx]) ** 2).mean()
+            b = min(cfg.batch_size, n)
+            if ensemble:  # every member is fitted to its own minibatches (part of what keeps them diverse)
+                idx = torch.randint(0, n, (self.net.num_members, b), generator=self.gen)
+                loss = ((self.net.member_values_split(x[idx], psi[idx]) - y[idx]) ** 2).mean()
+            else:
+                idx = torch.randint(0, n, (b,), generator=self.gen)
+                loss = ((self.net(x[idx], psi[idx]) - y[idx]) ** 2).mean()
             if self.goal_states is not None and cfg.anchor_weight > 0:
                 psi_a = self.sample_psi(cfg.anchor_states, self.gen)
                 xa = self.goal_states(psi_a, self.gen)
                 if isinstance(xa, tuple):  # goal_states may also adjust psi (e.g. drop terms that are not 0 there)
                     xa, psi_a = xa
-                loss = loss + cfg.anchor_weight * (self.net(xa, psi_a) ** 2).mean()
+                va = self.net.member_values(xa, psi_a) if ensemble else self.net(xa, psi_a)
+                loss = loss + cfg.anchor_weight * (va ** 2).mean()
             self.opt.zero_grad()
             loss.backward()
             self.opt.step()
