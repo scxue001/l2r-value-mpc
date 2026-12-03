@@ -198,9 +198,13 @@ def run_push_episodes(env: PandaPush, reward: Reward, controller: MPCController,
                      table_steps=table, cost=cost, ctrl=torch.stack(ctrls, 1))
 
 
-def save_video(env: PandaPush, states: torch.Tensor, target_xy, path: str | Path, fps: int = 25,
-               width: int = 640, height: int = 480) -> None:
-    """Render a state trajectory [T, nx] offscreen (MUJOCO_GL=egl on headless machines) to an mp4/gif."""
+DEFAULT_CAMERA = {"lookat": (0.55, 0.0, 0.45), "distance": 1.3, "azimuth": 150, "elevation": -30}
+
+
+def render_frames(env: PandaPush, states: torch.Tensor, target_xy, width: int = 640, height: int = 480,
+                  camera: Optional[dict] = None) -> list:
+    """Render a state trajectory [T, nx] offscreen (MUJOCO_GL=egl on headless machines): T RGB arrays [h, w, 3].
+    camera: free-camera settings (keys of DEFAULT_CAMERA)."""
     import mujoco
 
     m = env.model
@@ -208,14 +212,30 @@ def save_video(env: PandaPush, states: torch.Tensor, target_xy, path: str | Path
     frames = []
     with mujoco.Renderer(m, height=height, width=width) as r:
         cam = mujoco.MjvCamera()
-        cam.lookat[:] = [0.55, 0.0, 0.45]
-        cam.distance, cam.azimuth, cam.elevation = 1.3, 150, -30
+        c = {**DEFAULT_CAMERA, **(camera or {})}
+        cam.lookat[:] = c["lookat"]
+        cam.distance, cam.azimuth, cam.elevation = c["distance"], c["azimuth"], c["elevation"]
         for x in states:
             env.to_mjdata(x, d)
             d.mocap_pos[0] = [float(target_xy[0]), float(target_xy[1]), env.target_z()]
             mujoco.mj_forward(m, d)
             r.update_scene(d, camera=cam)
             frames.append(r.render().copy())
+    return frames
+
+
+def write_video(frames: list, path: str | Path, fps: int = 25, crf: int = 28) -> None:
+    """Write RGB frames to an mp4 (H.264, small: constant quality crf) or a gif.  Needs the [video] extra."""
     import imageio.v2 as imageio  # optional dependency, only needed for videos
 
-    imageio.mimsave(str(path), frames, fps=fps)
+    if str(path).endswith(".mp4"):
+        imageio.mimsave(str(path), frames, fps=fps, codec="libx264", pixelformat="yuv420p", macro_block_size=8,
+                        ffmpeg_params=["-crf", str(crf), "-preset", "slow", "-movflags", "+faststart"])
+    else:
+        imageio.mimsave(str(path), frames, fps=fps)
+
+
+def save_video(env: PandaPush, states: torch.Tensor, target_xy, path: str | Path, fps: int = 25,
+               width: int = 640, height: int = 480) -> None:
+    """Render a state trajectory [T, nx] to an mp4/gif."""
+    write_video(render_frames(env, states, target_xy, width, height), path, fps=fps)

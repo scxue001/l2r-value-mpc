@@ -335,6 +335,12 @@ The shortest horizon reaching at least 90% success:
 
 ![paths at H = 20](results/push_compare/paths_H20.png)
 
+**Videos** at H = 5 (real time, same episode in each panel; `scripts/make_push_videos.py`): goal only, L2R and V + goal only.
+
+* [unseen target, 19 cm push](docs/media/push_H5_ep4.mp4)
+* [unseen target, 22 cm push](docs/media/push_H5_ep9.mp4)
+* [held-out target region](docs/media/push_H5_heldout_ep15.mp4)
+
 What the sweep shows:
 
 * **The learned value brings the push down to a real-time horizon.** With V, the goal-only reward succeeds in 75% of episodes at H = 5 (a 0.2 s plan, 30 ms per step, inside the 40 ms budget) against 12% without it, and in all 16 at H = 10. Without a value, no controller reaches 90% below H = 20. The palm pushes the block toward the target instead of idling (paths at H = 5). Evaluating the 5-network ensemble adds almost nothing to the time per step; the time goes into the physics rollouts.
@@ -434,11 +440,12 @@ Task A (Panda):
 .venv/bin/python scripts/eval_push_snapshots.py checkpoints/value_push_r*.pt   # pick the round to report
 .venv/bin/python scripts/compare_push.py --controllers "goal only,L2R,push-point"   # baselines only (~75 min)
 .venv/bin/python scripts/compare_push.py                            # all controllers (needs the value)
+.venv/bin/python scripts/make_push_videos.py --ckpt checkpoints/value_push_ens_r20.pt   # demo videos (needs [video])
 ```
 
 * Task A settings live in `configs/panda_push.yaml`. The "V + …" controllers in `compare_push.py` need the checkpoint `checkpoints/value_push.pt` from `train_value_push.py`.
 * `compare_push.py --merge DIR...` combines runs made separately (e.g. baselines now, value controllers later) into one table and figure set. The results above come from `--controllers "goal only,L2R,push-point" --out results/push_compare/parts/baselines` and `--controllers "V + goal only,V + L2R" --ckpt checkpoints/value_push_ens_r20.pt --out results/push_compare/parts/value_ens_r20`, merged into `results/push_compare`.
-* `run_push.py --video out.mp4` needs the optional extra (`uv pip install --python .venv/bin/python -e ".[video]"`). `--viewer` replays an episode in the MuJoCo viewer.
+* `run_push.py --video out.mp4` and `make_push_videos.py` need the optional extra (`uv pip install --python .venv/bin/python -e ".[video]"`). `--viewer` replays an episode in the MuJoCo viewer.
 * Settings live in `configs/keydoor.yaml`. The goal-conditioned settings are under `value.random_goals`, and the comparison settings under `compare`.
 * `compare_controllers.py` needs the goal-conditioned checkpoint from the previous command.
 * Outputs go to `results/keydoor_value/`, `results/keydoor_value_goals/` and `results/keydoor_compare/`.
@@ -550,9 +557,11 @@ assets/
   panda_push.xml    task-A scene: table, block, target marker, sensors
   franka_emika_panda/  MuJoCo Menagerie Panda, unmodified (Apache-2.0)
 configs/            keydoor.yaml, panda_push.yaml
+docs/media/         short demo videos of task A
 hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
-                    run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py
+                    run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
+                    make_push_videos.py
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
 results/            script outputs (only the .png figures are tracked by git)
