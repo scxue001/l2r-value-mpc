@@ -1,0 +1,74 @@
+<mujoco model="panda push">
+  <!-- Task A: the Franka Panda pushes a block to a target on a table.
+
+       Adapted from the ROB-GY 6323 HW4 push scene.  The Panda is the
+       mujoco_menagerie model, unmodified (franka_emika_panda/, Apache-2.0,
+       see its LICENSE).  Everything task-specific is in this file.
+
+       Frames: world z up, robot base at the origin, table in front (+x).
+       Table top at z = 0.42 m.  Block: 8 cm cube, 0.4 kg.
+
+       rloc/envs/panda_push.py sets the start state (arm at the "home"
+       keyframe with the gripper closed, block at its start pose) and moves the
+       target marker; the "home" keyframe of panda.xml does not know about the
+       block, so do not use mj_resetDataKeyframe alone. -->
+  <include file="franka_emika_panda/panda.xml"/>
+
+  <!-- meshdir is resolved from the top-level file, so point it at the menagerie assets. -->
+  <compiler meshdir="franka_emika_panda/assets"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="150" elevation="-30" offwidth="1280" offheight="720"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3"
+      markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
+    <material name="table" rgba="0.62 0.48 0.33 1"/>
+    <material name="block" rgba="0.85 0.35 0.15 1"/>
+    <material name="target" rgba="0.1 0.8 0.2 0.3"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" material="groundplane"/>
+
+    <!-- table: x in [0.30, 0.90], y in [-0.45, 0.45], top at z = 0.42 -->
+    <geom name="table" type="box" size="0.3 0.45 0.21" pos="0.6 0 0.21" material="table" friction="0.5"/>
+
+    <!-- the block. priority=1: its friction is used for every contact it is in
+         (block-table and block-hand), so one number sets both. -->
+    <body name="box" pos="0.55 0.0 0.46">
+      <freejoint name="box_joint"/>
+      <inertial pos="0 0 0" mass="0.4" diaginertia="4.267e-4 4.267e-4 4.267e-4"/>
+      <geom name="box" type="box" size="0.04 0.04 0.04" material="block" friction="0.5 0.005 0.0001" priority="1"/>
+    </body>
+
+    <!-- target marker: visual only (mocap, not part of the physics state) -->
+    <body name="target" mocap="true" pos="0.55 0.2 0.46">
+      <geom name="target" type="box" size="0.04 0.04 0.04" material="target" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <!-- with the gripper closed the two finger pads press on each other: ignore that -->
+    <exclude body1="left_finger" body2="right_finger"/>
+  </contact>
+
+  <sensor>
+    <framepos   name="box_pos"    objtype="xbody" objname="box"/>
+    <framequat  name="box_quat"   objtype="xbody" objname="box"/>
+    <framezaxis name="box_zaxis"  objtype="xbody" objname="box"/>
+    <!-- the "palm" point (between the closed fingertips) is hand_pos + PALM_OFFSET * hand_zaxis -->
+    <framepos   name="hand_pos"   objtype="xbody" objname="hand"/>
+    <framezaxis name="hand_zaxis" objtype="xbody" objname="hand"/>
+    <!-- number of arm/hand contacts with the table (0 = none) -->
+    <contact    name="arm_table"  subtree1="link1" geom2="table" data="found"/>
+    <!-- number of contacts between the hand body itself (not the fingers) and the block -->
+    <contact    name="palm_box"   body1="hand"     geom2="box"   data="found"/>
+  </sensor>
+</mujoco>

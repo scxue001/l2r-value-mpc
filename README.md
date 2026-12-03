@@ -8,7 +8,7 @@ ROB-GY 6323 project: short-horizon MPC for multi-stage manipulation.
 * A sampling MPC optimises that reward.
 * A learned terminal value V_θ(x; ψ) lets the MPC solve multi-stage tasks with a short horizon.
 
-This repository contains the toy problem (key and door) and the shared code that the arm tasks will build on.
+This repository contains the toy problem (key and door), task A on a simulated Franka Panda (push a block to a target), and the shared code for the remaining arm tasks.
 
 ## What has been done
 
@@ -23,7 +23,8 @@ This repository contains the toy problem (key and door) and the shared code that
   * reward + learned value;
   * reward + exact value.
 * **Evaluation:** closed-loop success, stages completed, steps, cost and time per step, plus value error against the exact solution.
-* **Tests:** 24 unit tests covering the reward API, MPC, environment, shaping, exact value, value iteration and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
+* **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. Without a value, the controllers need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. With the learned value, the goal-only reward succeeds in 75% of episodes at a 0.2 s plan that runs in real time (12% without it), and in 100% at 0.4 s. Getting there took long-horizon demonstrations to seed value iteration (the short-horizon controller never pushes the block, so plain value iteration never sees pushing) and a pessimistic value ensemble (otherwise the planner steers into states where V is wrongly low). See [Task A](#task-a-push-a-block-to-a-target).
+* **Tests:** 54 unit tests covering the reward API, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
 
 ## Toy problem
 
@@ -252,6 +253,168 @@ Two ingredients do the work:
 * **The best-sample update was as good as or better than the MPPI weighted average in every setting tried.** The average cancels out multimodal plans ("wait at the door" versus "detour"). Both are available via `MPPIConfig.update`.
 * **The exact grid value treats the goal ball (r = 0.05) as absorbing.** On a grid the point can never sit exactly on the goal, so the undiscounted value would otherwise grow without bound. Interpolation never crosses the wall.
 
+## Task A: push a block to a target
+
+The first arm task from the proposal: a Franka Panda with a closed gripper pushes a block across a table to a target in the plane.
+
+| Item | Definition |
+|---|---|
+| Robot | Franka Panda from MuJoCo Menagerie (`assets/franka_emika_panda/`, unmodified), gripper closed |
+| Scene | `assets/panda_push.xml`: table top at z = 0.42 m, 8 cm block of 0.4 kg (adapted from the HW4 push scene) |
+| Control | u = joint-target velocity, \|u\|∞ ≤ 1 rad/s, every 0.04 s. The position-servo target q_ref is part of the state, so u = 0 holds the arm. |
+| Models | The MPC plans on a 5 ms model without link0–5 or floor collisions. Episodes run on a 2 ms "real" model with every collision. |
+| Episodes | block starts in x ∈ [0.45, 0.65], y ∈ [−0.15, 0.15]; target 10–25 cm away, inside x ∈ [0.40, 0.75], y ∈ [−0.30, 0.30]; at most 250 steps (10 s) |
+| Success | block within 2 cm of the target in xy and tilted less than 10°, held for 0.5 s (the HW4 rule) |
+| Sampler | every controller uses 256 samples and 1 iteration per control step, σ = 0.5 rad/s, best-sample update |
+
+**Reward.** The terms follow the L2R manipulation API: the original paper gives the LLM `set_l2_distance_reward(A, B)` with L2 norms and a default weight of 5. The public L2R code only covers the quadruped, so the arm terms are rebuilt from the paper.
+
+| term | type | L2R call |
+|---|---|---|
+| `block_to_target` | `PositionTarget("block")` | `set_l2_distance_reward("block", target)` |
+| `palm_to_block` | `Distance("palm", "block")` | `set_l2_distance_reward("palm", "block")` |
+| `upright`, `table_contact` | `Penalty` (block tilt, arm touching the table) | fixed regularisers, weight 5 |
+| `effort` | `ControlEffort` | fixed, weight 0.01 |
+
+Two hand-written ψ are evaluated, in the format the LLM translator will write:
+
+* **goal only:** `block_to_target` = 5, `palm_to_block` = 0. This is the minimal reward for "move the block to the target".
+* **L2R:** `block_to_target` = 5, `palm_to_block` = 5. The L2R motion template always starts with "the palm should move close to {object}", so this is what the L2R baseline writes.
+
+### Controller comparison and horizon sweep
+
+| controller | planner cost |
+|---|---|
+| goal only | ψ_goal |
+| L2R | ψ_L2R |
+| push-point | ψ_goal + 5 · ‖palm − push point‖. The push point is on the block's face opposite the target (HW4). It is hand-written geometry, the arm counterpart of staged shaping in the toy. |
+| V + goal only | ψ_goal + learned V_θ(x; ψ_goal) (ours) |
+| V + L2R | ψ_L2R + V_θ(x; ψ_L2R) |
+
+**Setup:**
+* 16 episodes per controller and horizon, with targets drawn from the training distribution but outside the held-out box (x ∈ [0.60, 0.75], y ∈ [0.15, 0.30]) that the value never sees.
+* Horizons above 5 use one spline knot every 5 steps.
+* The "V + …" controllers use one network for both weightings: round 20 of the ensemble run, chosen on separate episodes (see [What it took to learn the value](#what-it-took-to-learn-the-value)).
+* Timings are on the Apple M4 (10 threads) with one episode at a time; they include the step of the real model. The real-time budget is 40 ms per control step.
+
+**Success rate** (time per control step in brackets):
+
+| H | plan length | goal only | L2R | push-point | V + goal only | V + L2R |
+|---|---|---|---|---|---|---|
+| 1 | 0.04 s | 0.00 (7 ms) | 0.00 (10 ms) | 0.06 (9 ms) | 0.06 (14 ms) | 0.06 (10 ms) |
+| 2 | 0.08 s | 0.00 | 0.06 | 0.06 | **0.44** | 0.06 |
+| 3 | 0.12 s | 0.00 | 0.00 | 0.12 | **0.38** | **0.38** |
+| 5 | 0.2 s | 0.12 (30 ms) | 0.00 (36 ms) | 0.19 (39 ms) | **0.75** (30 ms) | 0.56 (31 ms) |
+| 10 | 0.4 s | 0.06 (65 ms) | 0.44 (74 ms) | 0.81 (86 ms) | **1.00** (66 ms) | 0.88 (79 ms) |
+| 20 | 0.8 s | 0.69 (140 ms) | 0.88 (189 ms) | 0.94 (208 ms) | **1.00** (128 ms) | 0.94 (152 ms) |
+| 40 | 1.6 s | **0.94** (300 ms) | 0.75 (285 ms) | 0.88 (283 ms) | 0.88 (254 ms) | 0.88 (287 ms) |
+
+Median final block error (cm), the same runs:
+
+| H | goal only | L2R | push-point | V + goal only | V + L2R |
+|---|---|---|---|---|---|
+| 1 | 16.5 | 25.5 | 26.0 | 12.6 | 16.2 |
+| 5 | 16.0 | 16.4 | 10.7 | 1.2 | 1.6 |
+| 10 | 11.6 | 2.1 | 1.0 | 0.8 | 1.2 |
+| 20 | 0.9 | 1.1 | 1.1 | 0.9 | 1.3 |
+| 40 | 0.6 | 1.5 | 1.4 | 0.8 | 1.5 |
+
+The shortest horizon reaching at least 90% success:
+
+| controller | shortest H | time per step |
+|---|---|---|
+| goal only | 40 | 300 ms |
+| L2R | none (88% at H = 20) | |
+| push-point | 20 | 208 ms |
+| V + goal only | 10 | 66 ms |
+| V + L2R | 20 | 152 ms |
+
+![task A horizon sweep](results/push_compare/horizon_sweep.png)
+
+![paths at H = 5](results/push_compare/paths_H5.png)
+
+![paths at H = 20](results/push_compare/paths_H20.png)
+
+**Videos** at H = 5 (real time, same episode in each panel; `scripts/make_push_videos.py`): goal only, L2R and V + goal only.
+
+* [unseen target, 19 cm push](docs/media/push_H5_ep4.mp4)
+* [unseen target, 22 cm push](docs/media/push_H5_ep9.mp4)
+* [held-out target region](docs/media/push_H5_heldout_ep15.mp4)
+
+What the sweep shows:
+
+* **The learned value brings the push down to a real-time horizon.** With V, the goal-only reward succeeds in 75% of episodes at H = 5 (a 0.2 s plan, 30 ms per step, inside the 40 ms budget) against 12% without it, and in all 16 at H = 10. Without a value, no controller reaches 90% below H = 20. The palm pushes the block toward the target instead of idling (paths at H = 5). Evaluating the 5-network ensemble adds almost nothing to the time per step; the time goes into the physics rollouts.
+* **V carries over to the held-out target region**, which it never saw in training: 75% (V + goal only) and 50% (V + L2R) at H = 5, against 0–12% for the baselines.
+* **V + L2R is weaker than V + goal only** (56% against 75% at H = 5, 88% against 100% at H = 10), with more table contact (32 against 5 contact steps per episode at H = 5). Both weightings are in V's training distribution, so the gap most likely comes from the palm term itself, which pulls the palm to the block centre rather than behind it, as it does for plain L2R.
+* **Below H = 5, V is not enough.** At H = 1 a single 40 ms step is too short to act on V (6%). At H = 2–3 success is around 40% (the dip from 0.44 to 0.38 is within noise of 16 episodes).
+* **At H = 40, V no longer helps** (88%, against 94% for goal only alone): the plan already reaches the target, and longer plans are harder to optimise with 256 samples.
+* **Every baseline needs a plan of at least 0.8 s, which is far from real time.** Only H ≤ 5 fits the 40 ms control period on this CPU, and there the best baseline succeeds in 19% of episodes. The reliable settings (H = 20–40) cost 5–7.5× the real-time budget. This is the gap a learned terminal value is meant to close.
+* **With the goal-only reward a short plan sees no reason to move.** At H ≤ 3 the arm never touches the block: no 0.12 s plan from the home pose can reach it, so every sample has the same cost (the same failure as waiting at the closed door in the toy). The same reward solves the task at H = 40 (94%).
+* **The L2R palm term gets the arm to the block but not the block to the target.** With `palm_to_block` the arm always reaches and moves the block (100% "moved" at every H), but at H ≤ 5 it pushes it in the wrong direction, often far past the target (paths at H = 5). It also bumps the table more at short horizons (3–26 contact steps per episode at H ≤ 5 versus fewer than 1 at H ≥ 20). It is the best baseline only in the middle (44% at H = 10) and is not reliable even at H = 20 (88%).
+* **Hand-written push-point shaping is the strongest baseline at short and medium H** (19% at H = 5, 81% at H = 10, 94% at H = 20). It needs task geometry that the L2R API cannot express.
+* **Longer is not always better.** L2R drops from 88% to 75% and push-point from 94% to 88% between H = 20 and H = 40. With the same 256 samples, longer plans are harder to optimise, as in the toy.
+* **The held-out target region behaves like the rest at H = 5 for the baselines** (goal only 6%, L2R 0%, push-point 12%). They have no training, so this set matters only for the learned value.
+
+### What it took to learn the value
+
+The same fitted value iteration runs on task A (`scripts/train_value_push.py`). One network V_θ(x; ψ) is trained over random targets and random `block_to_target` and `palm_to_block` weights (`palm_to_block` = 0 half the time), so it serves both the goal-only and L2R ψ. Success is measured at H = 5 with the goal-only reward, on 8 evaluation episodes every 5 rounds.
+
+**What was tried:**
+
+| attempt | result | why it did not work |
+|---|---|---|
+| raw MuJoCo state as the input of V | V barely changes with the palm–block distance | the distance is a nonlinear function of the joint angles that the network did not pick up; replaced by 33 task-relative features (block − target, palm − block, block orientation and velocity, joint velocities, q_ref − q, contact flags) |
+| absolute positions among the features | the palm drifts into low-V pockets of joint space | V extrapolates badly in unvisited arm poses; absolute positions removed |
+| input normalisation from uniformly sampled states | inputs up to 86 standard deviations on real episodes, V nearly constant | sampled states are at rest, so velocity features hardly vary; now normalised on random and closed-loop states, with a floor on the standard deviation |
+| quadratic tilt penalty | targets explode (mean 578) | one tipped block dominates the regression; now capped and L2-normed |
+| plain value iteration (MPC targets), 16 rounds | 0% success, block moved in 3 / 8 | each target is the minimum over 128 sampled plans, so it is biased low (start states about 3× below the real cost), and the MPC steers into the states where V is too optimistic |
+| + closed-loop returns as targets (weight 0.5), 20 rounds | 0% success, block moved in 0 / 8 | the returns are measured on the current controller, which never pushes, so they say nothing about pushing |
+| + closed-loop returns only (weight 1.0), 24 rounds | 0% success, block moved in 1 / 8 (wrong way) | same |
+
+**The common cause: V is never trained on pushing.** Along episodes of a controller that succeeds (push-point at H = 20, 7 of 8 successful), the learned V was compared with the cost the episode really had left (G):
+
+| | no return targets, round 16 | return weight 0.5, round 6 |
+|---|---|---|
+| correlation of V with G on visited states | 0.25 | 0.11 |
+| V once the block rests at the target (G = 0) | 0.14–0.90 | 0.42–1.45 |
+| V while the palm pushes the block (around 0.8 s) | jumps up to 2.4 | jumps up to 25 |
+
+V rises when the palm touches the block, so the short-horizon MPC keeps the arm away, and V does not fall to 0 at the target, so start and finish look almost alike. Training states are random arm poses or come from a controller that never pushes, so pushing states are essentially never in the training set. In the toy, uniform sampling still drew states in front of the door.
+
+**Seeding value iteration with demonstrations** (`rloc/core/demos.py`). A long-horizon controller that does push (push-point at H = 20) is run once, offline, on 256 training episodes (`scripts/collect_push_demos.py`, on the planner model). 242 succeed, giving 16,184 states, half of them with the palm on the block. The successful episodes are used three ways:
+
+* **States:** a quarter of each round's states come from them (`value.demo_frac`). Their targets are still the short-horizon MPC targets with V_k under the sampled ψ, mixed half and half with the demonstration's own remaining cost (`demo_return_weight`). That cost is an upper bound on the optimal cost-to-go and counters the low bias of the MPC targets.
+* **Relabelling:** the remaining cost is recomputed along the stored states and controls for each sampled ψ, so one set of episodes serves every target weight and the goal-only and L2R weightings.
+* **Anchor and warm start:** half of the anchor states are final states of successful episodes, with the target where the block came to rest (`demo_anchor_frac`). Before round 1, V is fitted to the demonstrations' remaining costs (`pretrain_steps`).
+
+The controller at run time is still the short-horizon MPC with V; the long-horizon controller only provides training states and costs. The evaluation also reports the correlation of V with the demonstrations' remaining cost (`demo_corr`), the check above. A round takes about 2 minutes on 24 cluster CPUs (3–5 on the laptop), and collecting the demonstrations about 30 minutes.
+
+**Result: the arm now pushes, but training swings.** The demonstrations fixed V on pushing states (`demo_corr` 0.65–0.70, against 0.11–0.25 before), and the H = 5 controller reaches and pushes the block in many episodes. Success stays at 0–1 of 8, and the share of episodes that push swings from round to round:
+
+| run | block moved at rounds 5 / 10 / 15 / 20 / 25 | success |
+|---|---|---|
+| demonstrations, return weight 0.5 | 6 / 0 / 7 / 3 / 2 of 8 | 0–1 of 8 |
+| demonstrations, return weight 1.0 | 3 / 0 of 8 (stopped at round 10) | 0 of 8 |
+
+Running the round-10 controller shows why. Along the demonstrations V is accurate (it matches the remaining cost and decreases toward the block in 80–88% of episodes). But the controller swings the palm up to 80 cm above the table or past its edge, and V calls those states cheap (0.1–0.5, below its value at the start). They are unlike any training state, so the network extrapolates, and the sampling MPC finds such states because it takes the best of 256 plans. Their targets are again minima over plans into similar states, so the replay buffer corrects one region and the planner finds another.
+
+**A pessimistic ensemble made it work.** V is now the mean plus κ times the spread of 5 independently initialised networks (`value.ensemble_members`, `ensemble_kappa` = 1). Each member is fitted to its own minibatches. On states like the training data the members agree; on states unlike any of it they disagree, so the pessimistic value is high there, and the planner stops heading for them. The targets use the same pessimistic value, so a wrongly low value cannot seed the next round. The evaluation reports the mean spread on held-out random states and on demonstration states (`spread_heldout`, `spread_demo`).
+
+Trained for 40 rounds (about 105 minutes on 24 cluster CPUs), on top of the same demonstrations:
+
+* **The spread does its job.** It is 2–3× larger on random arm poses than on demonstration states (0.22–0.28 against 0.09–0.13), so the unfamiliar states the planner used to exploit now look expensive. The palm no longer swings above the table or past its edge.
+* **V stays accurate on pushing states** (`demo_corr` 0.70–0.74) and the held-out Bellman error stays flat (0.25–0.32), while the training loss keeps falling (0.024 to 0.003). There is no sign of overfitting.
+* **Every round's network is kept and scored afterwards** on 32 episodes that are not in the comparison set (`scripts/eval_push_snapshots.py`), at H = 5 with the goal-only reward:
+
+| round | 5 | 10 | 15 | 20 | 25 | 30 | 35 | 40 |
+|---|---|---|---|---|---|---|---|---|
+| success | 0.22 | 0.31 | 0.47 | **0.69** | 0.47 | 0.47 | 0.44 | 0.59 |
+| median final error (cm) | 10.6 | 5.1 | 2.2 | **1.2** | 1.9 | 1.9 | 2.1 | 1.7 |
+
+Success rises over the first 20 rounds and then stays between 44% and 69%; with 32 episodes one standard deviation is about 0.09, so the rounds after 15 are close to each other. The 8-episode check during training is too small to choose a round: it swung from 2 to 8 of 8 between rounds 35 and 40. The comparison above uses round 20. Round 40 gives the same comparison result (75% at H = 5, 94% at H = 10 with the goal-only reward), so the result does not hinge on the choice. The same snapshot can also score up to 0.06 differently on another machine, because small floating-point differences change the contacts.
+
+![task A learning curve](results/push_value_ens/learning_curve.png)
+
 ## Setup and reproduction
 
 ```bash
@@ -268,6 +431,21 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 .venv/bin/python scripts/compare_controllers.py              # controller comparison + horizon sweep (~3 min)
 ```
 
+Task A (Panda):
+
+```bash
+.venv/bin/python scripts/run_push.py --controller L2R --horizon 15   # a few episodes of one controller
+.venv/bin/python scripts/collect_push_demos.py                      # long-horizon demonstrations (~1 h)
+.venv/bin/python scripts/train_value_push.py                        # value for task A (needs the demonstrations)
+.venv/bin/python scripts/eval_push_snapshots.py checkpoints/value_push_r*.pt   # pick the round to report
+.venv/bin/python scripts/compare_push.py --controllers "goal only,L2R,push-point"   # baselines only (~75 min)
+.venv/bin/python scripts/compare_push.py                            # all controllers (needs the value)
+.venv/bin/python scripts/make_push_videos.py --ckpt checkpoints/value_push_ens_r20.pt   # demo videos (needs [video])
+```
+
+* Task A settings live in `configs/panda_push.yaml`. The "V + …" controllers in `compare_push.py` need the checkpoint `checkpoints/value_push.pt` from `train_value_push.py`.
+* `compare_push.py --merge DIR...` combines runs made separately (e.g. baselines now, value controllers later) into one table and figure set. The results above come from `--controllers "goal only,L2R,push-point" --out results/push_compare/parts/baselines` and `--controllers "V + goal only,V + L2R" --ckpt checkpoints/value_push_ens_r20.pt --out results/push_compare/parts/value_ens_r20`, merged into `results/push_compare`.
+* `run_push.py --video out.mp4` and `make_push_videos.py` need the optional extra (`uv pip install --python .venv/bin/python -e ".[video]"`). `--viewer` replays an episode in the MuJoCo viewer.
 * Settings live in `configs/keydoor.yaml`. The goal-conditioned settings are under `value.random_goals`, and the comparison settings under `compare`.
 * `compare_controllers.py` needs the goal-conditioned checkpoint from the previous command.
 * Outputs go to `results/keydoor_value/`, `results/keydoor_value_goals/` and `results/keydoor_compare/`.
@@ -275,6 +453,68 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 * `train_value.py --eval-only` re-evaluates a saved checkpoint.
 
 > **macOS note.** `~/Desktop` is synced by iCloud, which marks files in `.venv` as hidden. Python 3.11 then skips the editable-install `.pth` file and `import rloc` fails outside the repo root. The scripts and pytest add the repo root to `sys.path` themselves. For other entry points, run from the repo root or set `PYTHONPATH=.`.
+
+## Running on an HPC cluster
+
+Everything runs on CPUs: MuJoCo rollouts use a thread pool, and torch only evaluates small networks. The `hpc/` folder has SLURM job scripts. Submit them from the repo root.
+
+**One-time setup** on a login node, after cloning:
+
+```bash
+bash hpc/setup_env.sh
+```
+
+* It creates `.venv` with Python 3.11, CPU-only torch and this package, then runs the tests.
+* It uses `uv`, which can download Python 3.11 itself.
+* If your cluster needs modules first, set them, e.g. `export RLOC_MODULES="python/3.11"`.
+
+**Train the task-A value.** First collect the demonstrations (resumable like training), then train:
+
+```bash
+sbatch hpc/collect_push_demos.sbatch
+```
+
+
+```bash
+sbatch hpc/train_value_push.sbatch
+```
+
+* The job runs with 24 CPUs for up to 8 h. Edit the `#SBATCH` lines for your cluster.
+* After every round it writes `checkpoints/value_push.pt` (the network) and `checkpoints/value_push.resume.pt` (the full training state).
+* At every evaluated round k it also keeps a copy of the network, `checkpoints/value_push_r<k>.pt`. Training can swing back and forth, so the last round is not always the best; score them with `scripts/eval_push_snapshots.py` (or `hpc/eval_push_snapshots.sbatch`), which runs each one on 32 episodes that are not in the comparison set, then report the best with `compare_push.py --ckpt`.
+* The script runs with `--resume`. If the job hits its time limit, submitting it again continues from the last finished round. To queue a continuation automatically: `sbatch --dependency=afterany:<jobid> hpc/train_value_push.sbatch`.
+
+**Comparison:**
+
+```bash
+bash hpc/submit_compare.sh
+```
+
+* This submits an array with one controller per task, plus a merge job that runs when all array tasks have finished.
+* Results go to `results/push_compare/`.
+* To start only after training has finished: `RLOC_AFTER=<train jobid> bash hpc/submit_compare.sh`.
+* Every array task uses the same episodes, because they depend only on the config's seed.
+* Each task saves after every (controller, horizon) run, so a task that times out keeps what it finished.
+
+**Without `sbatch`** (e.g. in an interactive or Open OnDemand session on a compute node), run the same scripts with `bash` from the repo root:
+
+```bash
+nohup bash hpc/collect_push_demos.sbatch >> logs/push_demos.log 2>&1 &
+```
+
+```bash
+nohup bash hpc/train_value_push.sbatch >> logs/train_push.log 2>&1 &
+```
+
+* The `#SBATCH` lines are then ignored. The run uses the session's CPUs and stops when the session ends; running the same command again continues from the last finished round (or chunk of demonstrations). `>>` appends, so the log keeps the earlier rounds.
+* Don't run it on a login node.
+
+**Details:**
+
+* **Thread count.** The scripts use the job's allocation (`SLURM_CPUS_PER_TASK`), not the node's total core count. Override with `--threads N` or `RLOC_THREADS=N`. See `rloc/runtime.py`.
+* **Headless.** `hpc/common.sh` sets `MUJOCO_GL=egl` and `MPLBACKEND=Agg`, and limits BLAS/OpenMP to one thread each so they don't compete with the rollout pool.
+* **Outputs.** Job logs go to `logs/`. Only the `.png` figures under `results/` are tracked by git. Copy checkpoints and CSVs back with `rsync` or `scp`.
+* **Timings.** The `ms / step` numbers in this README are from a 10-core laptop and scale with the CPUs a job gets.
 
 ## Continuous integration
 
@@ -300,25 +540,37 @@ rloc/
   core/
     reward_api.py   L2R-style reward: named residual terms, psi = [w, params] per term
     mppi.py         batched sampling MPC (MPPI / predictive sampling), knots, terminal cost
-    value_net.py    V(x, psi) = 1/2 ||r(x, psi)||^2, tanh MLP, fixed input normalisation
+    value_net.py    V(x, psi) = 1/2 ||r(x, psi)||^2, tanh MLP, fixed input normalisation; pessimistic ensemble
     fvi.py          fitted value iteration: MPC targets, anchor, on-policy states, replay buffer
+    demos.py        long-horizon demonstrations: seed states, relabelled costs, anchor states
   envs/
     base.py         BatchedEnv interface (step, entity_pos, sample_states)
     keydoor2d.py    toy environment (pure torch, batched)
     keydoor2d_dp.py exact grid value iteration, oracle terminal cost
+    panda_push.py   task A: Franka Panda pushes a block (MuJoCo, batched with mujoco.rollout)
+  runtime.py        CPU allocation (SLURM-aware), atomic checkpoint saves
   eval/
     common.py       config loading, controller builder, batched episodes, timing
     plots.py        environment, trajectory and value heat-map plots
-configs/keydoor.yaml
-scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py
+    arm.py          arm controllers, episodes (plan on the planner model, step the "real" model), video
+assets/
+  panda_push.xml    task-A scene: table, block, target marker, sensors
+  franka_emika_panda/  MuJoCo Menagerie Panda, unmodified (Apache-2.0)
+configs/            keydoor.yaml, panda_push.yaml
+docs/media/         short demo videos of task A
+hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge)
+scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
+                    run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
+                    make_push_videos.py
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
 results/            script outputs (only the .png figures are tracked by git)
 ```
 
-An arm environment only has to implement `BatchedEnv` (wrapping `mujoco.rollout`) and `entity_pos(...)`. The reward API, MPC and value iteration are environment-agnostic.
+An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `penalty(...)` for `Penalty` terms). The reward API, MPC and value iteration are environment-agnostic; `PandaPush` is the MuJoCo example.
 
 ## Not done yet
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
-* The Franka arm tasks, the LLM reward translator, and the comparison on LLM-written rewards.
+* Tasks B (open a drawer) and C (put the block in the drawer).
+* The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.

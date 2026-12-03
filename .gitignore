@@ -9,3 +9,8 @@ results/**
 checkpoints/
 .DS_Store
 *.pdf
+logs/*
+!logs/.gitkeep
+*.tmp
+*.tar.gz
+results/push_compare/parts/

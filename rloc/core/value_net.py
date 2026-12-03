@@ -32,12 +32,16 @@ class ValueNet(nn.Module):
         self.register_buffer("in_std", torch.ones(nx + psi_dim))
 
     @torch.no_grad()
-    def set_normalization(self, x: Tensor, psi: Tensor) -> None:
-        """Fix input statistics from a representative batch (constant dims keep std 1)."""
+    def set_normalization(self, x: Tensor, psi: Tensor, min_std: float = 0.0) -> None:
+        """Fix input statistics from a representative batch (constant dims keep std 1).
+
+        ``min_std`` floors the std of near-constant dims, so that states outside
+        the batch (e.g. moving ones when the batch was at rest) do not saturate.
+        """
         z = torch.cat([x, psi], -1).reshape(-1, self.nx + self.psi_dim)
         std = z.std(0)
         self.in_mean.copy_(z.mean(0))
-        self.in_std.copy_(torch.where(std > 1e-6, std, torch.ones_like(std)))
+        self.in_std.copy_(torch.where(std > 1e-6, std.clamp_min(min_std), torch.ones_like(std)))
 
     def forward(self, x: Tensor, psi: Tensor) -> Tensor:
         """x [..., nx], psi [..., P] (broadcastable) -> V [...]."""
@@ -56,3 +60,92 @@ class ValueNet(nn.Module):
         net = cls(**ckpt["net_config"])
         net.load_state_dict(ckpt["state_dict"])
         return net.eval()
+
+
+class EnsembleValueNet(nn.Module):
+    """M independently initialised ValueNets; V = mean + kappa * std over the members.
+
+    A sampling MPC searches for low terminal values, so it finds the states
+    where a single network is wrongly low, usually states unlike any training
+    state.  There the members disagree; the pessimistic value mean + kappa * std
+    makes those states look expensive instead of cheap.  Same interface as
+    ValueNet; fitted value iteration trains every member on its own minibatches
+    (see ``member_values_split``).
+    """
+
+    def __init__(self, nx: int, psi_dim: int, hidden: Sequence[int] = (64, 64, 64), out_dim: int = 32,
+                 members: int = 5, kappa: float = 1.0):
+        super().__init__()
+        self.nx, self.psi_dim, self.kappa = nx, psi_dim, kappa
+        self.members = nn.ModuleList(ValueNet(nx, psi_dim, hidden, out_dim) for _ in range(members))
+
+    @property
+    def num_members(self) -> int:
+        return len(self.members)
+
+    @torch.no_grad()
+    def set_normalization(self, x: Tensor, psi: Tensor, min_std: float = 0.0) -> None:
+        for m in self.members:
+            m.set_normalization(x, psi, min_std)
+
+    def member_values(self, x: Tensor, psi: Tensor) -> Tensor:
+        """Every member on the same input: [M, ...]."""
+        return torch.stack([m(x, psi) for m in self.members])
+
+    def member_values_split(self, x: Tensor, psi: Tensor) -> Tensor:
+        """Member i on x[i], psi[i] (x [M, ..., nx]): [M, ...]."""
+        return torch.stack([m(x[i], psi[i]) for i, m in enumerate(self.members)])
+
+    def forward(self, x: Tensor, psi: Tensor) -> Tensor:
+        v = self.member_values(x, psi)
+        return v.mean(0) + self.kappa * v.std(0, unbiased=False)
+
+    def config(self) -> dict:
+        return {**self.members[0].config(), "members": self.num_members, "kappa": self.kappa}
+
+    @classmethod
+    def from_checkpoint(cls, ckpt: dict) -> "EnsembleValueNet":
+        net = cls(**ckpt["net_config"])
+        net.load_state_dict(ckpt["state_dict"])
+        return net.eval()
+
+
+def value_from_checkpoint(ckpt: dict) -> nn.Module:
+    """ValueNet or EnsembleValueNet, from a checkpoint with ``net_config`` and ``state_dict``."""
+    cls = EnsembleValueNet if "members" in ckpt["net_config"] else ValueNet
+    return cls.from_checkpoint(ckpt)
+
+
+class FeatureValue(nn.Module):
+    """V(x; psi) = net(features(x, psi)), with ``features(x, psi) -> (z, w)``.
+
+    For high-dimensional states (the arm) the raw state is a poor input: the
+    network would have to learn e.g. "block - target" from absolute positions
+    in x and psi.  ``features`` returns task-relative inputs z and the
+    remaining reward parameters w.  Same interface as ValueNet, so MPPI and
+    fitted value iteration use it unchanged.
+    """
+
+    def __init__(self, net: ValueNet, features, min_std: float = 0.0):
+        super().__init__()
+        self.net = net
+        self.features = features
+        self.min_std = min_std
+
+    @torch.no_grad()
+    def set_normalization(self, x: Tensor, psi: Tensor) -> None:
+        self.net.set_normalization(*self.features(x, psi), min_std=self.min_std)
+
+    def forward(self, x: Tensor, psi: Tensor) -> Tensor:
+        return self.net(*self.features(x, psi))
+
+    # ensembles (EnsembleValueNet): per-member values for training and diagnostics
+    @property
+    def num_members(self) -> int:
+        return self.net.num_members
+
+    def member_values(self, x: Tensor, psi: Tensor) -> Tensor:
+        return self.net.member_values(*self.features(x, psi))
+
+    def member_values_split(self, x: Tensor, psi: Tensor) -> Tensor:
+        return self.net.member_values_split(*self.features(x, psi))

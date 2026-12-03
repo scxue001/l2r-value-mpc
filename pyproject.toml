@@ -13,6 +13,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff"]
+video = ["imageio[ffmpeg]>=2.30"]
 
 [build-system]
 requires = ["setuptools>=68"]
