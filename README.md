@@ -24,7 +24,7 @@ This repository contains the toy problem (key and door), task A on a simulated F
   * reward + exact value.
 * **Evaluation:** closed-loop success, stages completed, steps, cost and time per step, plus value error against the exact solution.
 * **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. The baselines are compared at horizons 1–40; they need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. Plain value iteration does not work on this task: the short-horizon controller never pushes the block, so V is never trained on pushing. Seeding it with long-horizon demonstrations makes the arm reach and push the block, but the planner then exploits wrong values far from the data; a pessimistic value ensemble against that is implemented, results pending. See [Task A](#task-a-push-a-block-to-a-target).
-* **Tests:** 53 unit tests covering the reward API, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
+* **Tests:** 54 unit tests covering the reward API, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
 
 ## Toy problem
 
@@ -406,6 +406,7 @@ Task A (Panda):
 .venv/bin/python scripts/run_push.py --controller L2R --horizon 15   # a few episodes of one controller
 .venv/bin/python scripts/collect_push_demos.py                      # long-horizon demonstrations (~1 h)
 .venv/bin/python scripts/train_value_push.py                        # value for task A (needs the demonstrations)
+.venv/bin/python scripts/eval_push_snapshots.py checkpoints/value_push_r*.pt   # pick the round to report
 .venv/bin/python scripts/compare_push.py --controllers "goal only,L2R,push-point"   # baselines only (~75 min)
 .venv/bin/python scripts/compare_push.py                            # all controllers (needs the value)
 ```
@@ -448,7 +449,7 @@ sbatch hpc/train_value_push.sbatch
 
 * The job runs with 24 CPUs for up to 8 h. Edit the `#SBATCH` lines for your cluster.
 * After every round it writes `checkpoints/value_push.pt` (the network) and `checkpoints/value_push.resume.pt` (the full training state).
-* At every evaluated round k it also keeps a copy of the network, `checkpoints/value_push_r<k>.pt`. Training can swing back and forth, so the last round is not always the best; compare the snapshots with `compare_push.py --ckpt`.
+* At every evaluated round k it also keeps a copy of the network, `checkpoints/value_push_r<k>.pt`. Training can swing back and forth, so the last round is not always the best; score them with `scripts/eval_push_snapshots.py` (or `hpc/eval_push_snapshots.sbatch`), which runs each one on 32 episodes that are not in the comparison set, then report the best with `compare_push.py --ckpt`.
 * The script runs with `--resume`. If the job hits its time limit, submitting it again continues from the last finished round. To queue a continuation automatically: `sbatch --dependency=afterany:<jobid> hpc/train_value_push.sbatch`.
 
 **Comparison:**
@@ -524,9 +525,9 @@ assets/
   panda_push.xml    task-A scene: table, block, target marker, sensors
   franka_emika_panda/  MuJoCo Menagerie Panda, unmodified (Apache-2.0)
 configs/            keydoor.yaml, panda_push.yaml
-hpc/                SLURM job scripts (setup, demonstrations, value training, comparison array + merge)
+hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
-                    run_push.py, collect_push_demos.py, train_value_push.py, compare_push.py
+                    run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
 results/            script outputs (only the .png figures are tracked by git)
