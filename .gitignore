@@ -13,3 +13,4 @@ logs/*
 !logs/.gitkeep
 *.tmp
 *.tar.gz
+results/push_compare/parts/
