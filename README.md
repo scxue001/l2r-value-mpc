@@ -10,7 +10,7 @@ Second preliminary report: [IEEE PDF](docs/second-preliminary-report.pdf) · [La
 * A sampling MPC optimises that reward.
 * A learned terminal value V_θ(x; ψ) lets the MPC solve multi-stage tasks with a short horizon.
 
-This repository contains the toy problem (key and door), task A on a simulated Franka Panda (push a block to a target), and the shared code for the remaining arm tasks.
+This repository contains the toy problem (key and door), task A on a simulated Franka Panda (push a block to a target), the environment for task C (put a block in a drawer; no controllers or value yet), and the shared code for the remaining arm tasks.
 
 ## What has been done
 
@@ -417,6 +417,36 @@ Success rises over the first 20 rounds and then stays between 44% and 69%; with 
 
 ![task A learning curve](results/push_value_ens/learning_curve.png)
 
+## Task C: put the block in the drawer
+
+The Panda picks up a block from the table and puts it in a drawer. The environment (`rloc/envs/panda_drawer_place.py`), a hand-written grasp-and-place controller, scripted demonstrations and the value-iteration script are in place (`rloc/eval/place.py`, `scripts/*_place*.py`); value-iteration results are still to come.
+
+| | |
+|---|---|
+| Scene | `assets/panda_drawer_place.xml`: task A's table and robot, a 5 cm block (the gripper opens to 8 cm, so task A's 8 cm block cannot be grasped), and the cabinet and drawer from `assets/drawer.xml`. |
+| Drawer | `assets/drawer.xml` is a standalone include, meant to be shared with task B. Slide joint `drawer_slide` (0 = closed, 0.22 m = open, towards the robot), site `handle`, site `drawer_slot` (where the block should rest). |
+| Start | Arm at home, gripper open, drawer open (`drawer_open_init`; 0 starts it closed, so task B comes first), block on the table right of the cabinet. |
+| Control | u = 7 joint-target velocities, as in task A, plus a gripper command in [−1, 1] that moves the finger-opening target at 0.1 m/s. u = 0 holds arm and gripper. |
+| Entities | `palm`, `block`, `drawer_slot`, `handle` (3-D) and `gripper`, `drawer_opening` (fractions in [0, 1], so `PositionTarget` covers L2R's gripper command and `set_joint_fraction_reward`). |
+| Reward terms | `block_to_slot`, `palm_to_block`, `gripper`, `drawer_opening`, plus the fixed `upright`, `table_contact`, `cabinet_contact`, `effort`. Weights in `configs/panda_drawer_place.yaml`. |
+| Success | Block resting on the drawer floor inside its walls, upright, not touched by the hand, for 0.5 s (optionally with the drawer closed again: `require_closed`). |
+
+**Holding the block.** Unlike task A, the servo targets ramp linearly across the physics substeps of a control step instead of jumping at its start, as a real joint controller interpolates its setpoints. With a jump every 40 ms the moving arm jolts at each control step, and on the 5 ms planner model every jolt lets a held block slip a little. The scripted controller then placed 0–19% of the blocks there, against 100% with the ramp. Two more settings keep the block steady in the hand. The finger servo is 10× stiffer (`grip_kp` = 1000, about 25 N on the block instead of 2.5 N; set on the loaded model, `panda.xml` stays unmodified). The block's contacts have torsional friction (`condim` 4), otherwise it turns about the finger axis and tilts. An H = 5 MPPI step with 256 samples takes about as long as in task A (16 ms against 14 ms on 12 threads).
+
+**Scripted controller and demonstrations.** `ScriptedPlaceController` is a state-feedback policy without memory. It reads the phase off the state (approach, descend, close, lift, carry, lower, release, retreat) and moves the palm one step towards that phase's waypoint with IK (`env.ik`), lining the fingers up with the block's faces. `collect_place_demos.py` runs it on 256 episodes on the planner model: 251 succeed (about 4.8 s each), giving 30,320 states. With block start yaws within ±45° it still places 97% of the blocks.
+
+**Without a value the short-horizon MPC does not solve the task** (8 episodes, real model, 12 s):
+
+| controller | H | success | grasped | lifted |
+|---|---|---|---|---|
+| goal only | 5 | 0/8 | 0/8 | 0/8 |
+| L2R | 5 | 1/8 | 8/8 | 1/8 |
+| L2R | 20 | 0/8 | 7/8 | 0/8 |
+
+With the goal-only reward the arm never touches the block. The palm term of L2R brings the fingers to it, but the planner rarely lifts it.
+
+**Value iteration** (`train_value_place.py`) uses task A's recipe (pessimistic 5-network ensemble, on-policy states with a replay buffer, closed-loop returns, demonstrations for 40% of each round's states, for the anchor states and for a fit before round 1). One round takes about 3.3 min on 12 CPU threads.
+
 ## Setup and reproduction
 
 ```bash
@@ -445,6 +475,16 @@ Task A (Panda):
 .venv/bin/python scripts/make_push_videos.py --ckpt checkpoints/value_push_ens_r20.pt   # demo videos (needs [video])
 ```
 
+Task C (Panda):
+
+```bash
+.venv/bin/python scripts/run_place.py --controller scripted --episodes 8   # hand-written grasp and place
+.venv/bin/python scripts/collect_place_demos.py                           # scripted demonstrations (~20 s)
+.venv/bin/python scripts/train_value_place.py                             # value for task C (needs the demonstrations)
+.venv/bin/python scripts/run_place.py --controller "V + goal only" --horizon 5 --ckpt checkpoints/value_place.pt
+```
+
+* Task C settings live in `configs/panda_drawer_place.yaml`. `train_value_place.py --set key=value ...` overrides `value.*` settings for quick runs.
 * Task A settings live in `configs/panda_push.yaml`. The "V + …" controllers in `compare_push.py` need the checkpoint `checkpoints/value_push.pt` from `train_value_push.py`.
 * `compare_push.py --merge DIR...` combines runs made separately (e.g. baselines now, value controllers later) into one table and figure set. The results above come from `--controllers "goal only,L2R,push-point" --out results/push_compare/parts/baselines` and `--controllers "V + goal only,V + L2R" --ckpt checkpoints/value_push_ens_r20.pt --out results/push_compare/parts/value_ens_r20`, merged into `results/push_compare`.
 * `run_push.py --video out.mp4` and `make_push_videos.py` need the optional extra (`uv pip install --python .venv/bin/python -e ".[video]"`). `--viewer` replays an episode in the MuJoCo viewer.
@@ -550,15 +590,19 @@ rloc/
     keydoor2d.py    toy environment (pure torch, batched)
     keydoor2d_dp.py exact grid value iteration, oracle terminal cost
     panda_push.py   task A: Franka Panda pushes a block (MuJoCo, batched with mujoco.rollout)
+    panda_drawer_place.py  task C: Franka Panda puts a block in a drawer (gripper control, drawer, IK helper)
   runtime.py        CPU allocation (SLURM-aware), atomic checkpoint saves
   eval/
     common.py       config loading, controller builder, batched episodes, timing
     plots.py        environment, trajectory and value heat-map plots
     arm.py          arm controllers, episodes (plan on the planner model, step the "real" model), video
+    place.py        task C: environments and psi from a config
 assets/
   panda_push.xml    task-A scene: table, block, target marker, sensors
+  panda_drawer_place.xml  task-C scene: table, 5 cm block, cabinet and drawer, sensors
+  drawer.xml        cabinet with a sliding drawer and handle (included by the task-C scene; for task B too)
   franka_emika_panda/  MuJoCo Menagerie Panda, unmodified (Apache-2.0)
-configs/            keydoor.yaml, panda_push.yaml
+configs/            keydoor.yaml, panda_push.yaml, panda_drawer_place.yaml
 docs/media/         short demo videos of task A
 hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
@@ -574,5 +618,6 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 ## Not done yet
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
-* Tasks B (open a drawer) and C (put the block in the drawer).
+* Task B (open a drawer).
+* Task C beyond the environment: episode runner, controller comparison, demonstrations (a scripted grasp-and-place controller) and value iteration.
 * The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.
