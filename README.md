@@ -417,6 +417,33 @@ Success rises over the first 20 rounds and then stays between 44% and 69%; with 
 
 ![task A learning curve](results/push_value_ens/learning_curve.png)
 
+## Task B: open the drawer
+
+The Panda opens the drawer by its handle. Two stages: close the hand around the handle, then pull. The reward for "open the drawer" only says where the drawer should end up. The environment (`rloc/envs/panda_drawer_open.py`), a hand-written grasp-and-pull controller, scripted demonstrations and the value-iteration script are in place (`rloc/eval/drawer.py`, `scripts/*_open*.py`). Value-iteration results are still to come.
+
+| | |
+|---|---|
+| Scene | `assets/panda_drawer_open.xml`: task A's table and robot and the cabinet and drawer from `assets/drawer.xml` (the same drawer as task C), no block. |
+| Start | Arm at home (joint noise 0.02 rad), gripper open, drawer closed. |
+| Control | As task C: 7 joint-target velocities plus a gripper command in [−1, 1]; servo targets ramp across the physics substeps. |
+| Entities | `palm`, `handle` (3-D), `gripper`, `drawer_opening` (fractions in [0, 1]). |
+| Reward terms | `drawer_opening` (L2R `set_joint_fraction_reward`), `palm_to_handle`, `gripper`, plus the fixed `table_contact`, `cabinet_contact`, `effort`. Weights in `configs/panda_drawer_open.yaml`. |
+| Success | Drawer open at least 15 cm (of 22 cm) for 0.5 s with the hand holding the handle (`env.held`: a finger touches the bar, the palm is within 2.5 cm of it, the fingers are closed). `require_grasp: false` also counts a drawer that was pushed or hooked open. |
+
+**Holding the handle.** While the drawer slides, the bar rests against the pulling finger and the other finger often loses contact, so "both finger contact flags" misses most of a real pull. `held` uses one contact plus the palm distance and the finger opening instead. The episode runner also reports `grasped_travel_frac`, the share of the drawer's outward travel made while the handle was held. It separates a pull from a drawer pushed or hooked open.
+
+**Scripted controller.** `ScriptedOpenController` is a state-feedback policy without memory, like task C's. It approaches with the hand tilted 60° towards the cabinet, the fingers closing above and below the bar. It closes, then pulls along the drawer axis. A straight-down grasp is not possible: the hand body lies along the finger axis and hits the cabinet top. A horizontal grasp puts link5 into the table. The wrist turns at most 0.06 rad per step; asking IK for the whole turn at once swings the palm into the table. Results on 16 episodes: 16/16 on both models, in 3.1 s, 94–96% of the travel with the handle held, no table contact.
+
+**Without a value the short-horizon MPC does not grasp the handle** (4 episodes, real model, 8 s; a first look, not the comparison):
+
+| controller | H | success | drawer ≥ 15 cm | travel with the handle held | ms / step (4 episodes) |
+|---|---|---|---|---|---|
+| goal only | 5 | 0/4 | 0/4 | – | 46 |
+| L2R | 5 | 1/4 | 4/4 | 0.2% | 64 |
+| L2R | 20 | 2/4 | 4/4 | 0.5% | 200 |
+
+With the goal-only reward the arm does not move: no 0.2 s plan reaches the handle. The L2R palm term brings the hand to the handle, and the planner then hooks or pushes the drawer fully open (22 cm) instead of grasping it. The few successes come from a hand that ends up closed on the bar after the drawer is already open. The success test should therefore probably also require a minimum `grasped_travel_frac`; that is still open.
+
 ## Setup and reproduction
 
 ```bash
@@ -445,6 +472,18 @@ Task A (Panda):
 .venv/bin/python scripts/make_push_videos.py --ckpt checkpoints/value_push_ens_r20.pt   # demo videos (needs [video])
 ```
 
+Task B (Panda):
+
+```bash
+.venv/bin/python scripts/run_open.py --controller scripted --episodes 8    # hand-written grasp and pull
+.venv/bin/python scripts/run_open.py --controller L2R --horizon 20 --episodes 8 --summary results/open_runs/L2R_H20.json
+.venv/bin/python scripts/collect_open_demos.py                            # scripted demonstrations (~10 s)
+.venv/bin/python scripts/train_value_open.py                              # value for task B (needs the demonstrations)
+.venv/bin/python scripts/run_open.py --controller "V + goal only" --horizon 5 --ckpt checkpoints/value_open.pt
+.venv/bin/python scripts/compare_open.py                                   # controller comparison + horizon sweep
+```
+
+* Task B settings live in `configs/panda_drawer_open.yaml`. `compare_open.py` runs goal only, L2R, staged shaping (hand-written stage logic: reach the handle, close on it, then let the drawer term pull) and the two "V + …" controllers; `--merge DIR...` combines partial runs as for task A. `run_open.py --no-require-grasp` also counts a drawer pushed or hooked open as a success; `--trace` saves the trajectories and controls.
 * Task A settings live in `configs/panda_push.yaml`. The "V + …" controllers in `compare_push.py` need the checkpoint `checkpoints/value_push.pt` from `train_value_push.py`.
 * `compare_push.py --merge DIR...` combines runs made separately (e.g. baselines now, value controllers later) into one table and figure set. The results above come from `--controllers "goal only,L2R,push-point" --out results/push_compare/parts/baselines` and `--controllers "V + goal only,V + L2R" --ckpt checkpoints/value_push_ens_r20.pt --out results/push_compare/parts/value_ens_r20`, merged into `results/push_compare`.
 * `run_push.py --video out.mp4` and `make_push_videos.py` need the optional extra (`uv pip install --python .venv/bin/python -e ".[video]"`). `--viewer` replays an episode in the MuJoCo viewer.
@@ -550,21 +589,24 @@ rloc/
     keydoor2d.py    toy environment (pure torch, batched)
     keydoor2d_dp.py exact grid value iteration, oracle terminal cost
     panda_push.py   task A: Franka Panda pushes a block (MuJoCo, batched with mujoco.rollout)
+    panda_drawer_open.py   task B: Franka Panda opens the drawer by its handle (gripper control, IK helper)
   runtime.py        CPU allocation (SLURM-aware), atomic checkpoint saves
   eval/
     common.py       config loading, controller builder, batched episodes, timing
     plots.py        environment, trajectory and value heat-map plots
     arm.py          arm controllers, episodes (plan on the planner model, step the "real" model), video
+    drawer.py       task B: environments, psi, scripted grasp-and-pull, MPC controllers, value, episodes, video
 assets/
   panda_push.xml    task-A scene: table, block, target marker, sensors
+  panda_drawer_open.xml   task-B scene: table, cabinet and drawer, finger-handle contact sensors
   drawer.xml        cabinet with a sliding drawer and handle, shared by the task-B and task-C scenes
   franka_emika_panda/  MuJoCo Menagerie Panda, unmodified (Apache-2.0)
-configs/            keydoor.yaml, panda_push.yaml
+configs/            keydoor.yaml, panda_push.yaml, panda_drawer_open.yaml
 docs/media/         short demo videos of task A
 hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
                     run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
-                    make_push_videos.py
+                    make_push_videos.py, run_open.py, collect_open_demos.py, train_value_open.py, compare_open.py
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
 results/            script outputs (only the .png figures are tracked by git)
@@ -575,5 +617,6 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 ## Not done yet
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
-* Tasks B (open a drawer) and C (put the block in the drawer).
+* Task B: value-iteration results and the controller comparison (environment, scripted controller and scripts are in place).
+* Task C (put the block in the drawer).
 * The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.

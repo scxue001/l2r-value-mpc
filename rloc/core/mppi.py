@@ -44,6 +44,7 @@ class MPPIConfig:
     # "mppi": exponentially weighted average of the samples (Williams et al.)
     # "best": keep the lowest-cost sample (MJPC Predictive Sampling, used by L2R)
     update: str = "mppi"
+    include_zero_candidate: bool = False  # Ensure a zero-action sequence is in the sample budget.
 
 
 @dataclass
@@ -94,6 +95,11 @@ class MPPI:
         self.u_high = torch.as_tensor(u_high, dtype=torch.float32)
         self.nu = self.u_low.numel()
         self.gen = generator
+        if cfg.include_zero_candidate:
+            if torch.any((self.u_low > 0) | (self.u_high < 0)):
+                raise ValueError("Zero-action candidate requires control bounds that contain zero")
+            if cfg.keep_nominal and cfg.num_samples < 2:
+                raise ValueError("At least two samples are needed to keep both nominal and zero candidates")
 
         H = cfg.horizon
         self.n_knots = cfg.num_knots or H
@@ -161,6 +167,11 @@ class MPPI:
             if cfg.keep_nominal:
                 noise[:, 0] = 0.0
             samples = torch.max(torch.min(theta[:, None] + noise, self.u_high), self.u_low)
+            if cfg.include_zero_candidate:
+                # Keep the nominal candidate and use a sample slot only when
+                # the batch item does not already have an all-zero sequence.
+                has_zero = (samples.flatten(2) == 0).all(dim=-1).any(dim=1)
+                samples[~has_zero, -1] = 0.0
             _, cost = self.rollout(x0, self.knots_to_controls(samples), psi)
 
             # track the best sample (used as value-iteration target)
