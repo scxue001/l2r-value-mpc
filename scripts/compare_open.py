@@ -104,6 +104,8 @@ def main():
     ap.add_argument("--config", default=str(ROOT / "configs/panda_drawer_open.yaml"))
     ap.add_argument("--out", default=str(ROOT / "results/open_compare"))
     ap.add_argument("--ckpt", default=None, help="value checkpoint (default: compare.value_ckpt)")
+    ap.add_argument("--require-grasp", action=argparse.BooleanOptionalAction, default=None,
+                    help="success also needs the handle held (default: env.require_grasp in the config)")
     ap.add_argument("--horizons", default=None, help="comma-separated, overrides compare.horizons")
     ap.add_argument("--controllers", default=",".join(CONTROLLERS), help="comma-separated subset")
     ap.add_argument("--episodes", type=int, default=None)
@@ -125,6 +127,8 @@ def main():
     if unknown:
         sys.exit(f"unknown controllers {sorted(unknown)}; choose from {CONTROLLERS}")
     n_ep = args.episodes or cc["num_episodes"]
+    if args.require_grasp is not None:
+        cfg.setdefault("env", {})["require_grasp"] = args.require_grasp
     plan, real, reward = make_open_envs(cfg, n_threads=threads)
 
     net = None

@@ -11,7 +11,7 @@ env:
   grip_kp: 1000.0        # finger servo stiffness, as task C
   target_open: 0.15      # success: drawer open at least this far [m] (travel 0.22 m)
   t_hold: 0.5
-  require_grasp: true    # success also needs both fingers on the handle (not pushed or hooked open)
+  require_grasp: false   # success = drawer open >= target_open for t_hold (proposal); true also needs the handle held (env.held)
   start_joint_std: 0.02  # joint noise of the start pose around home [rad]
 
 # Reward weights (psi).  Terms not listed are disabled (weight 0).

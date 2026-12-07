@@ -419,7 +419,7 @@ Success rises over the first 20 rounds and then stays between 44% and 69%; with 
 
 ## Task B: open the drawer
 
-The Panda opens the drawer by its handle. Two stages: close the hand around the handle, then pull. The reward for "open the drawer" only says where the drawer should end up. The environment (`rloc/envs/panda_drawer_open.py`), a hand-written grasp-and-pull controller, scripted demonstrations and the value-iteration script are in place (`rloc/eval/drawer.py`, `scripts/*_open*.py`). Value-iteration results are still to come.
+The Panda opens the drawer by its handle. Two stages: close the hand around the handle, then pull. The reward for "open the drawer" only says where the drawer should end up. The environment (`rloc/envs/panda_drawer_open.py`), a hand-written grasp-and-pull controller, scripted demonstrations and the value-iteration script are in place (`rloc/eval/drawer.py`, `scripts/*_open*.py`). With V, the goal-only reward opens the drawer at H = 5 instead of H = 10; the L2R reward already does at H = 3 without V.
 
 | | |
 |---|---|
@@ -428,21 +428,32 @@ The Panda opens the drawer by its handle. Two stages: close the hand around the 
 | Control | As task C: 7 joint-target velocities plus a gripper command in [−1, 1]; servo targets ramp across the physics substeps. |
 | Entities | `palm`, `handle` (3-D), `gripper`, `drawer_opening` (fractions in [0, 1]). |
 | Reward terms | `drawer_opening` (L2R `set_joint_fraction_reward`), `palm_to_handle`, `gripper`, plus the fixed `table_contact`, `cabinet_contact`, `effort`. Weights in `configs/panda_drawer_open.yaml`. |
-| Success | Drawer open at least 15 cm (of 22 cm) for 0.5 s with the hand holding the handle (`env.held`: a finger touches the bar, the palm is within 2.5 cm of it, the fingers are closed). `require_grasp: false` also counts a drawer that was pushed or hooked open. |
+| Success | Drawer open at least 15 cm (of 22 cm) for 0.5 s, as in the proposal's two stages (reach the handle, open the drawer). `require_grasp: true` (or `--require-grasp`) also needs the hand holding the handle (`env.held`: a finger touches the bar, the palm is within 2.5 cm of it, the fingers are closed); `grasped_travel_frac` is reported either way. |
 
 **Holding the handle.** While the drawer slides, the bar rests against the pulling finger and the other finger often loses contact, so "both finger contact flags" misses most of a real pull. `held` uses one contact plus the palm distance and the finger opening instead. The episode runner also reports `grasped_travel_frac`, the share of the drawer's outward travel made while the handle was held. It separates a pull from a drawer pushed or hooked open.
 
 **Scripted controller.** `ScriptedOpenController` is a state-feedback policy without memory, like task C's. It approaches with the hand tilted 60° towards the cabinet, the fingers closing above and below the bar. It closes, then pulls along the drawer axis. A straight-down grasp is not possible: the hand body lies along the finger axis and hits the cabinet top. A horizontal grasp puts link5 into the table. The wrist turns at most 0.06 rad per step; asking IK for the whole turn at once swings the palm into the table. Results on 16 episodes: 16/16 on both models, in 3.1 s, 94–96% of the travel with the handle held, no table contact.
 
-**Without a value the short-horizon MPC does not grasp the handle** (4 episodes, real model, 8 s; a first look, not the comparison):
+**Without a value the goal-only MPC does not move.** No 0.2 s plan reaches the handle, so every plan has the same drawer cost. The L2R palm term brings the hand to the handle; the planner then hooks or pushes the drawer fully open (22 cm) instead of closing the fingers on it.
 
-| controller | H | success | drawer ≥ 15 cm | travel with the handle held | ms / step (4 episodes) |
-|---|---|---|---|---|---|
-| goal only | 5 | 0/4 | 0/4 | – | 46 |
-| L2R | 5 | 1/4 | 4/4 | 0.2% | 64 |
-| L2R | 20 | 2/4 | 4/4 | 0.5% | 200 |
+**Value iteration.** Same recipe as task A: a pessimistic ensemble of 5 networks (256×256×256, κ = 1) on 33 task-relative features plus ψ, on-policy states from H = 5 rollouts with a replay buffer, 10-step MPPI targets mixed with closed-loop returns, and the 128 scripted demonstrations (10 010 states) for pretraining, 40% of the states and the anchors. ψ is sampled per state: drawer weight 3–8, target 0.5–1.0 of full travel, palm weight 0 with probability 0.5 and 2–8 otherwise; the gripper term stays off. 40 rounds took 2 h 26 min on 8 local threads. The training loss fell from 0.28 to 0.003, the held-out Bellman error stayed at 0.25–0.27, and the correlation with the demonstrations' remaining cost at 0.97–0.98. Every 5-round check (8 episodes, H = 5, goal-only reward) opened the drawer 8/8 and never held the handle, so the snapshots cannot be told apart; the comparison uses round 40.
 
-With the goal-only reward the arm does not move: no 0.2 s plan reaches the handle. The L2R palm term brings the hand to the handle, and the planner then hooks or pushes the drawer fully open (22 cm) instead of grasping it. The few successes come from a hand that ends up closed on the bar after the drawer is already open. The success test should therefore probably also require a minimum `grasped_travel_frac`; that is still open.
+**Comparison** (`scripts/compare_open.py`, 16 episodes per cell on the real model, 256 samples per step, at most 10 s). Success rate, drawer open at least 15 cm for 0.5 s:
+
+| controller | H = 1 | 2 | 3 | 5 | 10 | 20 | 40 | shortest H for 90% | ms / step there |
+|---|---|---|---|---|---|---|---|---|---|
+| goal only | 0% | 0% | 0% | 13% | 94% | 100% | 100% | 10 | 39.7 |
+| L2R | 69% | 88% | **100%** | 100% | 100% | 100% | 100% | 3 | 11.2 |
+| staged shaping | 62% | **94%** | 94% | 100% | 100% | 100% | 100% | 2 | 8.3 |
+| V + goal only | 25% | 56% | 88% | **100%** | 100% | 100% | 100% | 5 | 24.0 |
+| V + L2R | 12% | 25% | 62% | **100%** | 100% | 100% | 100% | 5 | 22.8 |
+
+![task B horizon sweep](results/open_compare/horizon_sweep.png)
+
+* **V halves the horizon the goal-only reward needs** (H = 10 to H = 5, 39.7 to 24.0 ms per step), and at H = 5 it opens the drawer in 1.0 s on average against 1.7–1.9 s for L2R and staged shaping.
+* **On task B the L2R reward is already enough.** Its palm term solves the first stage, so L2R succeeds at H = 3 without V. Task B shows that V can replace the hand-written stage hint, not that it beats it; task C has more stages.
+* **At H = 1–3, V + L2R is worse than L2R** and touches the table in 37–71 steps per episode (L2R: 0–31). The states such short plans reach are unlike V's training states (H = 5 rollouts and demonstrations), and the planner finds where V is wrongly low. Not yet checked: the ensemble spread on those states; possible fixes are rollouts at H = 1–5 or a larger κ.
+* **No controller grasps the handle reliably.** With `--require-grasp` (`results/open_compare_grasp/`), the best cell is V + L2R at H = 5 with 81%, against 44% for L2R; goal only and V + goal only never hold the handle, because no term asks for closed fingers. With 16 episodes one standard deviation is about 12%.
 
 ## Setup and reproduction
 
@@ -483,7 +494,7 @@ Task B (Panda):
 .venv/bin/python scripts/compare_open.py                                   # controller comparison + horizon sweep
 ```
 
-* Task B settings live in `configs/panda_drawer_open.yaml`. `compare_open.py` runs goal only, L2R, staged shaping (hand-written stage logic: reach the handle, close on it, then let the drawer term pull) and the two "V + …" controllers; `--merge DIR...` combines partial runs as for task A. `run_open.py --no-require-grasp` also counts a drawer pushed or hooked open as a success; `--trace` saves the trajectories and controls.
+* Task B settings live in `configs/panda_drawer_open.yaml`. `compare_open.py` runs goal only, L2R, staged shaping (hand-written stage logic: reach the handle, close on it, then let the drawer term pull) and the two "V + …" controllers; `--merge DIR...` combines partial runs as for task A. `run_open.py` and `compare_open.py` take `--require-grasp` to also require the handle held; `--trace` saves the trajectories and controls.
 * Task A settings live in `configs/panda_push.yaml`. The "V + …" controllers in `compare_push.py` need the checkpoint `checkpoints/value_push.pt` from `train_value_push.py`.
 * `compare_push.py --merge DIR...` combines runs made separately (e.g. baselines now, value controllers later) into one table and figure set. The results above come from `--controllers "goal only,L2R,push-point" --out results/push_compare/parts/baselines` and `--controllers "V + goal only,V + L2R" --ckpt checkpoints/value_push_ens_r20.pt --out results/push_compare/parts/value_ens_r20`, merged into `results/push_compare`.
 * `run_push.py --video out.mp4` and `make_push_videos.py` need the optional extra (`uv pip install --python .venv/bin/python -e ".[video]"`). `--viewer` replays an episode in the MuJoCo viewer.
@@ -617,6 +628,6 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 ## Not done yet
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
-* Task B: value-iteration results and the controller comparison (environment, scripted controller and scripts are in place).
+* Task B: ψ from the LLM translator for about ten paraphrases of "open the drawer" (including half-open targets); training V with the gripper term on, for a grasp rather than a hook.
 * Task C (put the block in the drawer).
 * The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.

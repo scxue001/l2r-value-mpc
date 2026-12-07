@@ -40,8 +40,8 @@ def main():
     ap.add_argument("--ckpt", default=str(ROOT / "checkpoints/value_open.pt"), help="value for the V + ... controllers")
     ap.add_argument("--seed", type=int, default=None, help="episode seed (default: eval.seed + 100)")
     ap.add_argument("--fidelity", default="real", choices=["real", "plan"], help="model the episodes run on")
-    ap.add_argument("--no-require-grasp", action="store_true",
-                    help="count a drawer pushed or hooked open as a success (env.require_grasp = false)")
+    ap.add_argument("--require-grasp", action=argparse.BooleanOptionalAction, default=None,
+                    help="success also needs the handle held (default: env.require_grasp in the config)")
     ap.add_argument("--video", default=None, help="save episode 0 as mp4/gif")
     ap.add_argument("--summary", default=None, help="write the statistics as JSON")
     ap.add_argument("--trace", default=None, help="save trajectories and controls (.pt)")
@@ -49,8 +49,8 @@ def main():
     args = ap.parse_args()
     threads = setup_threads(args.threads)
     cfg = load_config(args.config)
-    if args.no_require_grasp:
-        cfg.setdefault("env", {})["require_grasp"] = False
+    if args.require_grasp is not None:
+        cfg.setdefault("env", {})["require_grasp"] = args.require_grasp
     ev = cfg["eval"]
     n = args.episodes or ev["num_episodes"]
     T = args.max_steps or ev["max_steps"]
