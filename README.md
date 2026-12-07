@@ -557,6 +557,7 @@ rloc/
     arm.py          arm controllers, episodes (plan on the planner model, step the "real" model), video
 assets/
   panda_push.xml    task-A scene: table, block, target marker, sensors
+  drawer.xml        cabinet with a sliding drawer and handle, shared by the task-B and task-C scenes
   franka_emika_panda/  MuJoCo Menagerie Panda, unmodified (Apache-2.0)
 configs/            keydoor.yaml, panda_push.yaml
 docs/media/         short demo videos of task A
