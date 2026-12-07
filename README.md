@@ -10,7 +10,7 @@ Second preliminary report: [IEEE PDF](docs/second-preliminary-report.pdf) · [La
 * A sampling MPC optimises that reward.
 * A learned terminal value V_θ(x; ψ) lets the MPC solve multi-stage tasks with a short horizon.
 
-This repository contains the toy problem (key and door), task A on a simulated Franka Panda (push a block to a target), the environment for task C (put a block in a drawer; no controllers or value yet), and the shared code for the remaining arm tasks.
+This repository contains the toy problem (key and door), task A on a simulated Franka Panda (push a block to a target), task C (put a block in a drawer, with controllers, demonstrations and an initial value-training run), and the shared code for the remaining arm tasks.
 
 ## What has been done
 
@@ -419,7 +419,7 @@ Success rises over the first 20 rounds and then stays between 44% and 69%; with 
 
 ## Task C: put the block in the drawer
 
-The Panda picks up a block from the table and puts it in a drawer. The environment (`rloc/envs/panda_drawer_place.py`), a hand-written grasp-and-place controller, scripted demonstrations and the value-iteration script are in place (`rloc/eval/place.py`, `scripts/*_place*.py`); value-iteration results are still to come.
+The Panda picks up a block from the table and puts it in a drawer. The environment (`rloc/envs/panda_drawer_place.py`), a hand-written grasp-and-place controller, scripted demonstrations and the value-iteration script are in place (`rloc/eval/place.py`, `scripts/*_place*.py`). The initial 40-round value-training run has completed, but learned closed-loop control is not yet reliable.
 
 | | |
 |---|---|
@@ -446,6 +446,16 @@ The Panda picks up a block from the table and puts it in a drawer. The environme
 With the goal-only reward the arm never touches the block. The palm term of L2R brings the fingers to it, but the planner rarely lifts it.
 
 **Value iteration** (`train_value_place.py`) uses task A's recipe (pessimistic 5-network ensemble, on-policy states with a replay buffer, closed-loop returns, demonstrations for 40% of each round's states, for the anchor states and for a fit before round 1). One round takes about 3.3 min on 12 CPU threads.
+
+The initial run took 9,040 s including evaluation. On its fixed eight training-monitor episodes with the real model, goal-only reward and H = 5, round 30 succeeded in 1/8 episodes (bilateral finger contact in 4/8, block lifted in 3/8); round 40 succeeded in 0/8. Demonstration value/return correlation remained about 0.98. These are training-monitor results, not an independent test or evidence that the value solves task C. Demonstration correlation is measured on states sampled from the same demonstration file used for training. The round-30 result was reproduced from its saved checkpoint; the scripted controller succeeded in all eight matched episodes, averaging 4.885 s to success.
+
+The next experiments preserve `assets/drawer.xml`, which task B also uses:
+
+1. Select among rounds 30, 35 and 40 on 32 independent starts (seed 900), comparing H = 5/10 and both value controllers. Use a separate seed 500 for the final matched controller comparison. Preserve raw per-episode results, configuration, checkpoint identity and seeds; refuse to resume incompatible runs.
+2. On demonstration states stratified by manipulation phase, compare the same-horizon objective of a demonstration action window, the MPC's best sampled sequence and holding still. Report stage and terminal costs separately. This distinguishes an available good sequence that the sampler misses from a value that ranks useful actions poorly; neither diagnostic treats the demonstrator as an optimal controller.
+3. Run a paired continuation pilot from the same full round-40 training state, changing only on-policy rollout length from 50 steps (2 s) to 150 steps (6 s), for three additional rounds in each arm. Preserve the original checkpoints. Both arms use the same evaluation cadence and optimizer state. Their sampling RNG streams can diverge after different-length rollouts; this is a controlled single-seed pilot, not a multi-seed robustness result.
+
+Acceptance requires reproducible outputs, passing regression tests, unchanged shared drawer assets, and an independent comparison of success, failure progression and contacts. A lower fitting loss alone does not qualify as a control improvement. Extending rollout length remains a hypothesis until measured: the existing demonstrations cover later phases, but 2 s on-policy runs may miss the controller's carrying and release failures. Full GPU simulation is outside this experiment; the current environment uses CPU MuJoCo and NumPy.
 
 ## Setup and reproduction
 
@@ -619,5 +629,5 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
 * Task B (open a drawer).
-* Task C beyond the environment: episode runner, controller comparison, demonstrations (a scripted grasp-and-place controller) and value iteration.
+* Reliable learned control for task C, independent controller comparisons, and integration with task B's ending states.
 * The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.
