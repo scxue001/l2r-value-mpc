@@ -42,7 +42,6 @@ mppi:                    # as tasks A and C
   noise_sigma: 0.5
   temperature: 0.02
   update: best
-  include_zero_candidate: false   # true: an all-zero plan is always among the samples
 
 eval:
   seed: 0

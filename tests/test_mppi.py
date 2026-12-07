@@ -59,25 +59,6 @@ def test_knots_and_best_cost():
     assert (res.controls[0, 0] > 0).all() and res.controls[1, 0, 0] < 0
 
 
-def test_zero_candidate_can_replace_a_moving_warm_start():
-    solver = make(MPPIConfig(horizon=5, num_knots=2, num_samples=2, noise_sigma=0.0,
-                             update="best", include_zero_candidate=True))
-    x = torch.zeros(2, 2)
-    result = solver.optimize(x, x, torch.ones(2, 2, 2))
-    torch.testing.assert_close(result.controls, torch.zeros(2, 5, 2))
-    torch.testing.assert_close(result.cost, torch.zeros(2))
-
-
-def test_zero_nominal_keeps_the_same_random_candidates():
-    x = torch.zeros(1, 2)
-    target = torch.tensor([[-0.3, 0.1]])
-    settings = dict(horizon=3, num_knots=1, num_samples=2, update="best")
-    original = make(MPPIConfig(**settings)).optimize(x, target)
-    with_zero = make(MPPIConfig(**settings, include_zero_candidate=True)).optimize(x, target)
-    assert original.controls.abs().max() > 0
-    torch.testing.assert_close(with_zero.controls, original.controls)
-
-
 def test_terminal_cost_is_used():
     # terminal cost pulls to (+1, 0) while the stage cost is zero
     m = MPPI(point_step, lambda x, u, p: torch.zeros(x.shape[:-1]), -torch.ones(2), torch.ones(2),

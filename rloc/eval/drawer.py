@@ -261,8 +261,7 @@ def make_open_controller(cfg: dict, env: PandaDrawerOpen, reward: Reward, name: 
     m = cfg["mppi"]
     spec = MPPIConfig(horizon=H, num_samples=m["num_samples"], num_iters=m["num_iters"],
                       noise_sigma=m["noise_sigma"], temperature=m["temperature"], update=m["update"],
-                      num_knots=knots_for(H, knot_spacing),
-                      include_zero_candidate=m.get("include_zero_candidate", False))
+                      num_knots=knots_for(H, knot_spacing))
     stage = lambda x, u, p: reward.stage_cost(env, x, u, p)  # noqa: E731
     if name == "staged shaping":
         sh = cfg["shaping"]
