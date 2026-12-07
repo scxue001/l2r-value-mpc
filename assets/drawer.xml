@@ -1,0 +1,61 @@
+<mujoco model="drawer cabinet">
+  <!-- A cabinet with one drawer, shared by tasks B (open the drawer) and C
+       (put the block in the drawer).  Include it from a scene that defines the
+       table (top at z = 0.42 m):
+
+         <include file="drawer.xml"/>
+
+       Names that the environments rely on (keep them stable):
+         body  cabinet       static, every wall of the cabinet
+         body  drawer        the sliding drawer (child of cabinet)
+         joint drawer_slide  slide joint, 0 = closed, 0.22 = fully open (pulled towards the robot, -x)
+         geom  handle        the handle bar
+         site  handle        centre of the handle bar
+         site  drawer_slot   where a 5 cm block rests inside the drawer (task C target),
+                             0.10 m behind the inner face of the drawer front
+
+       Frames: the cabinet frame is axis-aligned with the world and sits on
+       the table top.  Cabinet outer box (cabinet frame): x in [-0.16, 0.16],
+       y in [-0.17, 0.17], z in [0, 0.13].  The drawer front faces -x.
+
+       Drawer interior (drawer frame = cabinet frame when closed):
+         x in [-0.16, 0.13], y in [-0.145, 0.145], floor top at z = 0.02,
+         rim at z = 0.10.
+       With the drawer fully open (0.22 m) the interior x in [-0.38, -0.16] is
+       outside the cabinet and open from above; drawer_slot is at x = -0.28. -->
+
+  <asset>
+    <material name="cabinet" rgba="0.35 0.40 0.48 1"/>
+    <material name="drawer" rgba="0.80 0.78 0.70 1"/>
+    <material name="handle" rgba="0.15 0.15 0.15 1"/>
+  </asset>
+
+  <worldbody>
+    <body name="cabinet" pos="0.74 0.25 0.42">
+      <geom name="cabinet_top"   type="box" size="0.16 0.17 0.005"   pos="0 0 0.125"      material="cabinet"/>
+      <geom name="cabinet_left"  type="box" size="0.16 0.005 0.0625" pos="0 -0.165 0.0625" material="cabinet"/>
+      <geom name="cabinet_right" type="box" size="0.16 0.005 0.0625" pos="0 0.165 0.0625"  material="cabinet"/>
+      <geom name="cabinet_back"  type="box" size="0.005 0.16 0.0625" pos="0.155 0 0.0625"  material="cabinet"/>
+
+      <!-- The drawer never touches the cabinet (parent-child contacts are
+           filtered) or the table (1 cm gap below its floor). -->
+      <body name="drawer">
+        <joint name="drawer_slide" type="slide" axis="-1 0 0" range="0 0.22" damping="5" armature="0.01"
+               frictionloss="0.2"/>
+        <inertial pos="-0.02 0 0.05" mass="0.8" diaginertia="0.008 0.006 0.012"/>
+        <geom name="drawer_floor" type="box" size="0.15 0.155 0.005" pos="-0.01 0 0.015"     material="drawer"/>
+        <geom name="drawer_front" type="box" size="0.005 0.17 0.055"  pos="-0.165 0 0.065"   material="drawer"/>
+        <geom name="drawer_back"  type="box" size="0.005 0.155 0.04"  pos="0.135 0 0.06"     material="drawer"/>
+        <geom name="drawer_left"  type="box" size="0.15 0.005 0.04"   pos="-0.01 -0.15 0.06" material="drawer"/>
+        <geom name="drawer_right" type="box" size="0.15 0.005 0.04"   pos="-0.01 0.15 0.06"  material="drawer"/>
+        <!-- handle: a bar 3.5 cm in front of the drawer face, on two posts -->
+        <geom name="handle_post_l" type="box" size="0.0175 0.006 0.006" pos="-0.1875 -0.06 0.075" material="handle"/>
+        <geom name="handle_post_r" type="box" size="0.0175 0.006 0.006" pos="-0.1875 0.06 0.075"  material="handle"/>
+        <geom name="handle" type="capsule" fromto="-0.205 -0.075 0.075 -0.205 0.075 0.075" size="0.008"
+              material="handle"/>
+        <site name="handle" pos="-0.205 0 0.075" size="0.005" rgba="1 1 0 0"/>
+        <site name="drawer_slot" pos="-0.06 0 0.045" size="0.005" rgba="0 1 0 0"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
