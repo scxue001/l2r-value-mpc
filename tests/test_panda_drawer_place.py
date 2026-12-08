@@ -352,3 +352,33 @@ def test_value_checkpoint_versions(env, x0, tmp_path):
     torch.save({**ckpt, "features": "place_v1"}, tmp_path / "mismatch.pt")  # v2 network tagged v1
     with pytest.raises(ValueError):
         load_place_value(tmp_path / "mismatch.pt", env, reward)
+
+
+def test_staged_shaping_stages(env, x0):
+    from rloc.eval.common import ROOT, load_config
+    from rloc.eval.place import StagedPlaceShaping, make_place_controller, place_stage_flags, staged_shaping
+
+    sh = StagedPlaceShaping()
+    held, over = place_stage_flags(env, x0)
+    assert not held.any() and not over.any()
+    c0 = staged_shaping(env, x0, sh)  # block on the table, hand away: reach
+    assert (c0 > 0).all()
+
+    # block held low over the drawer floor at the slot: the stage cost asks to open the fingers
+    slot = x0[0, env.sl_slot]
+    q = env.ik(slot + torch.tensor([0.0, 0.0, 0.01]))
+    block = torch.cat([slot + torch.tensor([0.0, 0.0, 0.01]), torch.tensor([1.0, 0.0, 0.0, 0.0])])
+    x = env.from_qpos(q[None], torch.tensor([0.025]), torch.tensor([env.cfg.drawer_open_init]), block[None])
+    x[:, env.i_gref] = 0.0  # finger target closed, fingers stopped by the block
+    held, over = place_stage_flags(env, x)
+    assert held.all() and over.all()
+    closed = staged_shaping(env, x, sh)
+    x_open = x.clone()
+    x_open[:, env.i_gref] = GRIP_MAX
+    assert (closed > staged_shaping(env, x_open, sh)).all()
+
+    cfg = load_config(ROOT / "configs" / "panda_drawer_place.yaml")
+    cfg["mppi"]["num_samples"] = 4
+    reward = PandaDrawerPlace.default_reward()
+    psi = PandaDrawerPlace.make_psi(reward, cfg["reward"]["goal_only"], n=3)
+    assert make_place_controller(cfg, env, reward, "staged shaping", 2).act(x0, psi).shape == (3, env.nu)

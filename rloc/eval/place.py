@@ -197,7 +197,83 @@ class ScriptedPlaceController:
 # --------------------------------------------------------------------------- #
 # MPC controllers
 # --------------------------------------------------------------------------- #
-PLACE_CONTROLLERS = ["goal only", "L2R", "V + goal only", "V + L2R", "scripted"]
+PLACE_CONTROLLERS = ["goal only", "L2R", "staged shaping", "V + goal only", "V + L2R", "scripted"]
+MPC_CONTROLLERS = [c for c in PLACE_CONTROLLERS if c != "scripted"]
+
+
+@dataclass
+class StagedPlaceShaping:
+    """Weights of the hand-written stage logic of the "staged shaping" controller (``staged_shaping``).
+
+    Overridden by ``cfg["shaping"]``.  Tuned by hand at H = 10 on 8 development starts (seed 700),
+    not on the selection (900) or held-out (500) starts: 1/8 placed, 8/8 touched with both fingers.
+    The precision of the sampling MPC (1-3 cm palm jitter) limits closing on the block.
+    """
+    reach_weight: float = 20.0  # ||palm - block|| until the block is held (5: the palm hovers 1-5 cm off)
+    close_weight: float = 5.0  # finger target: open while approaching, closed once the palm is at the block
+    close_xy: float = 0.025  # palm within this of the block centre horizontally ... [m]
+    close_z: float = 0.025  # ... and vertically counts as "at the block" [m]
+    open_dist: float = 0.05  # beyond this palm-block distance the finger target should be open [m]
+    align_weight: float = 5.0  # (1 - cos 4d) / 2 of the hand yaw relative to the block, until held
+    down_weight: float = 5.0  # 1 - cos(hand tilt), until held: grasp from above
+    lift_weight: float = 10.0  # block below carry_clear above the slot while it is outside the drawer
+    carry_clear: float = 0.10  # block centre above drawer_slot while carrying [m] (walls: +5.5 cm, front: +7.5)
+    release_weight: float = 5.0  # finger-target closure while the held block is low over the drawer floor
+    release_height: float = 0.05  # block centre at most this above its resting height counts as low [m]
+    hold_dist: float = 0.04  # block within this of the palm, finger target closed, fingers blocked = held
+
+
+def place_stage_flags(env: PandaDrawerPlace, x: Tensor, hold_dist: float = 0.04) -> tuple[Tensor, Tensor]:
+    """(held, over_drawer) [...]: the block is in the closed hand / its centre is over the drawer floor.
+
+    "held" is the scripted controller's test (finger target closed, fingers stopped on something,
+    block within hold_dist of the palm), not the contact flags, which flicker while lifting.
+    """
+    c = env.cfg
+    box, palm = x[..., env.sl_box_pos], x[..., env.sl_palm]
+    held = ((x[..., env.i_gref] < 0.3 * GRIP_MAX) & (env.gripper_opening(x) > 0.3)
+            & ((box - palm).norm(dim=-1) < hold_dist))
+    r = env.block_rel_slot(x)
+    h = c.box_half
+    over = ((r[..., 0] > c.interior_x[0] + h) & (r[..., 0] < c.interior_x[1] - h)
+            & (r[..., 1] > c.interior_y[0] + h) & (r[..., 1] < c.interior_y[1] - h))
+    return held, over
+
+
+def staged_shaping(env: PandaDrawerPlace, x: Tensor, sh: StagedPlaceShaping) -> Tensor:
+    """Hand-written stage logic for the planner cost [...] (times dt, like a stage cost).
+
+    Added to the goal-only reward (block_to_slot pulls the held block towards the slot):
+
+    * not held, block not in the drawer: reach the block (palm distance) from above with the
+      fingers lined up with its faces (hand tilt, hand yaw relative to the block), and close
+      the fingers once the palm is at the block; farther than open_dist they stay open
+      (closing early lands the fingers on top of the block);
+    * held, block not over the drawer: lift it to carry_clear above the slot (clear the walls);
+    * held, block low over the drawer floor: open the fingers;
+    * otherwise (block released in the drawer): nothing.
+
+    It reads the stage off the state, which one fixed L2R reward cannot express: the task-C
+    counterpart of task B's staged shaping and task A's push-point.
+    """
+    held, over = place_stage_flags(env, x, sh.hold_dist)
+    r = env.block_rel_slot(x)
+    box, palm = x[..., env.sl_box_pos], x[..., env.sl_palm]
+    rel = palm - box
+    d = rel.norm(dim=-1)
+    at_block = (rel[..., :2].norm(dim=-1) < sh.close_xy) & (rel[..., 2].abs() < sh.close_z)
+    target_open = x[..., env.i_gref] / GRIP_MAX
+    in_drawer = over & (r[..., 2] < sh.release_height)
+    R = env.hand_rot(x)
+    rel4 = 4.0 * (torch.atan2(R[..., 1, 0], R[..., 0, 0]) - env.box_yaw(x))
+    reach = (~held & ~in_drawer).float() * (sh.reach_weight * d
+                                            + sh.close_weight * (at_block.float() * target_open
+                                                                 + (d > sh.open_dist).float() * (1.0 - target_open))
+                                            + sh.align_weight * 0.5 * (1.0 - torch.cos(rel4))
+                                            + sh.down_weight * (1.0 + R[..., 2, 2]))
+    lift = (held & ~over).float() * sh.lift_weight * torch.relu(sh.carry_clear - r[..., 2])
+    release = (held & in_drawer).float() * sh.release_weight * (1.0 - target_open)
+    return env.dt * (reach + lift + release)
 
 
 def knots_for(H: int, spacing: int) -> Optional[int]:
@@ -258,6 +334,10 @@ def make_place_controller(cfg: dict, env: PandaDrawerPlace, reward: Reward, name
                       noise_sigma=m["noise_sigma"], temperature=m["temperature"], update=m["update"],
                       num_knots=knots_for(H, knot_spacing))
     stage = planner_stage_cost(cfg, env, reward)
+    if name == "staged shaping":
+        sh = StagedPlaceShaping(**cfg.get("shaping", {}))
+        base = stage
+        stage = lambda x, u, p: base(x, u, p) + staged_shaping(env, x, sh)  # noqa: E731
     term = (lambda x, p: net(x, p)) if name.startswith("V") else None
     seed = cfg["eval"]["seed"] + 1 if seed is None else seed
     return MPCController(MPPI(env.step, stage, env.u_low, env.u_high, spec, terminal_cost_fn=term,
