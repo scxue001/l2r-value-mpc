@@ -1,5 +1,7 @@
 """Task C environment (Franka Panda puts a block in a drawer): dynamics, gripper, drawer, reward, success."""
 
+import math
+
 import pytest
 import torch
 
@@ -124,6 +126,40 @@ def test_value_features(env, x0):
     z = env.value_features(x0)
     assert z.shape == (3, PandaDrawerPlace.VALUE_FEATURE_DIM)
     assert torch.allclose(z[:, :3], x0[:, env.sl_box_pos] - x0[:, env.sl_slot])
+    z2 = env.value_features(x0, "place_v2")
+    assert z2.shape == (3, PandaDrawerPlace.VALUE_FEATURE_VERSIONS["place_v2"])
+    assert torch.equal(z2[:, : z.shape[1]], z)  # v2 only appends
+    with pytest.raises(ValueError):
+        env.value_features(x0, "place_v9")
+
+
+def test_hand_rot_matches_mujoco(env):
+    import mujoco
+    import numpy as np
+
+    x = env.sample_states(16, torch.Generator().manual_seed(3))
+    R = env.hand_rot(x)
+    d, hand = mujoco.MjData(env.model), env.model.body("hand").id
+    for i in range(len(x)):
+        env.to_mjdata(x[i], d)
+        np.testing.assert_allclose(R[i].numpy(), d.xmat[hand].reshape(3, 3), atol=1e-5)
+    assert env.hand_rot(x[None].expand(2, -1, -1)).shape == (2, 16, 3, 3)
+
+
+def test_v2_features_see_the_hand_yaw(env):
+    """Turning the hand about the vertical leaves v1 unchanged but moves v2's relative yaw."""
+    q0 = env.ik(torch.tensor([0.55, -0.2, 0.55]), yaw=0.0)
+    q1 = env.ik(torch.tensor([0.55, -0.2, 0.55]), q0=q0, yaw=math.pi / 8)
+    grip, drawer = torch.full((2,), GRIP_MAX), torch.full((2,), env.cfg.drawer_open_init)
+    block = torch.tensor([[0.55, -0.2, 0.445, 1.0, 0.0, 0.0, 0.0]]).expand(2, -1)
+    x = env.from_qpos(torch.stack([q0, q1]), grip, drawer, block)
+    v1, v2 = env.value_features(x), env.value_features(x, "place_v2")
+    assert (v1[0] - v1[1]).abs().max() < 1e-3
+    rel = torch.atan2(v2[:, -3], v2[:, -4]) / 4  # relative yaw recovered from (cos 4d, sin 4d)
+    assert abs(float(rel[0])) < 0.02 and abs(float(rel[1]) - math.pi / 8) < 0.02
+    hand = torch.atan2(v2[:, -1], v2[:, -2]) / 2  # world yaw from (cos 2h, sin 2h)
+    assert abs(float(hand[1] - hand[0]) - math.pi / 8) < 0.02
+    assert torch.allclose(v2[:, -7:-4], torch.tensor([0.0, 0.0, -1.0]).expand(2, -1), atol=0.02)  # pointing down
 
 
 def test_mppi_runs_on_env(env, x0):
@@ -276,3 +312,43 @@ def test_place_controllers_and_value(env, x0):
     assert V(x0[None].expand(2, -1, -1), psi[None]).shape == (2, 3)  # MPPI broadcasts psi
     ctrl = make_place_controller(cfg, env, reward, "V + goal only", 2, net=V)
     assert ctrl.act(x0, psi).shape == (3, env.nu)
+
+
+def test_hand_tilt_regularizer(env, x0):
+    from rloc.eval.common import ROOT, load_config
+    from rloc.eval.place import planner_stage_cost
+
+    p = env.penalty(x0, "hand_tilt")  # home pose: the hand points straight down
+    assert p.shape == (3,) and (p < 0.1).all()
+    cfg = load_config(ROOT / "configs" / "panda_drawer_place.yaml")
+    reward = PandaDrawerPlace.default_reward()
+    psi = PandaDrawerPlace.make_psi(reward, cfg["reward"]["goal_only"], n=3)
+    u = torch.zeros(3, env.nu)
+    assert torch.equal(planner_stage_cost(cfg, env, reward)(x0, u, psi), reward.stage_cost(env, x0, u, psi))
+    # a hand turned 90 degrees away from straight down costs more with the regularizer on
+    x = x0.clone()
+    x[:, 5] += math.pi / 2  # joint 6 swings the hand up
+    assert (env.penalty(x, "hand_tilt") > 2).all()
+    cfg["regularizers"] = {"hand_tilt": 5.0}
+    extra = planner_stage_cost(cfg, env, reward)(x, u, psi) - reward.stage_cost(env, x, u, psi)
+    assert (extra > 0).all()
+
+
+def test_value_checkpoint_versions(env, x0, tmp_path):
+    from rloc.eval.place import load_place_value, make_place_value
+
+    reward = PandaDrawerPlace.default_reward()
+    psi = PandaDrawerPlace.make_psi(reward, {"block_to_slot": 5.0}, n=3)
+    for version in ("place_v1", "place_v2"):
+        V = make_place_value(env, reward, hidden=[8], out_dim=4, members=2, features=version)
+        V.set_normalization(x0, psi)
+        ckpt = {"net_config": V.net.config(), "state_dict": V.net.state_dict()}
+        if version != "place_v1":  # untagged checkpoints (r35 and earlier) are place_v1
+            ckpt["features"] = version
+        torch.save(ckpt, tmp_path / f"{version}.pt")
+        loaded = load_place_value(tmp_path / f"{version}.pt", env, reward)
+        assert torch.allclose(loaded(x0, psi), V(x0, psi))
+        assert load_place_value(tmp_path / f"{version}.pt", env, reward, kappa=0.0).net.kappa == 0.0
+    torch.save({**ckpt, "features": "place_v1"}, tmp_path / "mismatch.pt")  # v2 network tagged v1
+    with pytest.raises(ValueError):
+        load_place_value(tmp_path / "mismatch.pt", env, reward)

@@ -18,7 +18,7 @@ Outputs: checkpoints/value_place.pt (the network), checkpoints/value_place.resum
 (a copy at every evaluated round k), results/place_value/{learning_curve.png, history.csv}
 
 Usage: python scripts/train_value_place.py [--config configs/panda_drawer_place.yaml] [--iterations N]
-       [--threads N] [--resume | --resume-from PATH]
+       [--features place_v1|place_v2] [--threads N] [--resume | --resume-from PATH]
 """
 
 from __future__ import annotations
@@ -51,7 +51,8 @@ from rloc.core.fvi import FittedValueIteration, FVIConfig
 from rloc.core.mppi import MPPIConfig
 from rloc.eval.common import ROOT, load_config, maybe_mkdir, seeded
 from rloc.eval.place import (make_place_controller, make_place_envs, make_place_psi, make_place_value,
-                             make_value_psi_sampler, place_normalization_states, run_place_episodes)
+                             make_value_psi_sampler, parse_regularizers, place_normalization_states,
+                             planner_stage_cost, run_place_episodes)
 from rloc.runtime import atomic_save, setup_threads
 
 
@@ -222,6 +223,11 @@ def main():
                     help="stratify demonstration rollout starts equally across these manipulation phases")
     ap.add_argument("--reset-rollout-buffer", action="store_true",
                     help="with --resume-from, clear the inherited rollout replay buffer before continuing")
+    ap.add_argument("--features", choices=["place_v1", "place_v2"], default=None,
+                    help="value input features (default: value.features, else place_v1; place_v2 adds the hand "
+                         "orientation relative to the block)")
+    ap.add_argument("--regularizer", nargs="*", default=[], metavar="PENALTY=WEIGHT",
+                    help="fixed planner regularizers for targets, rollouts and evaluation, e.g. hand_tilt=5")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
                     help="override value.* settings, e.g. --set states_per_iter=256 eval_every=1 (for quick runs)")
     args = ap.parse_args()
@@ -257,6 +263,10 @@ def train(args, out: Path, ckpt: Path):
         vc[k] = type(vc[k])(v) if not isinstance(vc[k], bool) else v.lower() in ("1", "true", "yes")
     if args.iterations is not None:
         vc["iterations"] = args.iterations
+    if args.features is not None:
+        vc["features"] = args.features
+    if args.regularizer:
+        cfg["regularizers"] = parse_regularizers(args.regularizer)
     if vc["iterations"] < 1 or vc["eval_every"] < 1:
         sys.exit("value.iterations and value.eval_every must be positive")
     resume_path = ckpt.with_suffix(".resume.pt")
@@ -332,8 +342,14 @@ def train(args, out: Path, ckpt: Path):
     print(f"threads {threads}" + (f", resuming after round {len(resume['fvi']['history'])}" if resume else ""),
           flush=True)
 
+    features = vc.get("features", "place_v1")
+    if features not in plan.VALUE_FEATURE_VERSIONS:
+        sys.exit(f"unknown value.features {features!r}; known: {list(plan.VALUE_FEATURE_VERSIONS)}")
+    if resume is not None and resume.get("features", "place_v1") != features:
+        sys.exit(f"resume checkpoint uses features {resume.get('features', 'place_v1')!r}, config asks {features!r}")
+    print(f"value features: {features}", flush=True)
     sample_psi = make_value_psi_sampler(cfg, reward)
-    stage = lambda x, u, p: reward.stage_cost(plan, x, u, p)  # noqa: E731
+    stage = planner_stage_cost(cfg, plan, reward)  # the task reward plus any fixed regularizers
     pool = plan.sample_states(vc["anchor_pool"], seeded(vc["seed"] + 10))  # arm states for the anchor
     i_palm = reward._slices["palm_to_block"][0]
 
@@ -372,7 +388,8 @@ def train(args, out: Path, ckpt: Path):
     with torch.random.fork_rng(devices=[]):
         torch.random.default_generator.manual_seed(vc["seed"])
         net = make_place_value(plan, reward, vc["hidden"], vc["out_dim"], vc["min_std"],
-                               members=vc.get("ensemble_members", 1), kappa=vc.get("ensemble_kappa", 1.0))
+                               members=vc.get("ensemble_members", 1), kappa=vc.get("ensemble_kappa", 1.0),
+                               features=features)
     if resume is None:
         gn = seeded(vc["seed"] + 20)
         xn = place_normalization_states(plan, 1024, 64, 30, gn)
@@ -413,12 +430,13 @@ def train(args, out: Path, ckpt: Path):
         write_history(history_path, rows)
 
     def save(snapshot: bool = False):
-        state = {"net_config": net.net.config(), "state_dict": net.net.state_dict(), "features": "place_v1",
+        state = {"net_config": net.net.config(), "state_dict": net.net.state_dict(), "features": features,
                  "history": rows, "value_cfg": vc, "provenance": provenance}
         atomic_save(state, ckpt)
         if snapshot:
             atomic_save(state, ckpt.with_name(f"{ckpt.stem}_r{rows[-1]['iteration']}{ckpt.suffix}"))
-        atomic_save({"fvi": fvi.state_dict(), "rows": rows, "provenance": provenance}, resume_path)
+        atomic_save({"fvi": fvi.state_dict(), "rows": rows, "provenance": provenance, "features": features},
+                    resume_path)
         write_history(history_path, rows)
 
     def callback(log, net_):

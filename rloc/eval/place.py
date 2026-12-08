@@ -20,7 +20,7 @@ import numpy as np
 import torch
 
 from rloc.core.mppi import MPPI, MPCController, MPPIConfig
-from rloc.core.reward_api import Reward
+from rloc.core.reward_api import NORMS, Reward
 from rloc.core.value_net import EnsembleValueNet, FeatureValue, ValueNet, value_from_checkpoint
 from rloc.envs.panda_drawer_place import GRIP_MAX, N_ARM, PandaDrawerPlace, PandaDrawerPlaceConfig
 from rloc.eval.common import seeded
@@ -205,6 +205,40 @@ def knots_for(H: int, spacing: int) -> Optional[int]:
     return None if H <= spacing else -(-H // spacing) + 1
 
 
+def planner_stage_cost(cfg: dict, env: PandaDrawerPlace, reward: Reward):
+    """Stage cost the planners optimise: the task reward plus the config's fixed ``regularizers``.
+
+    ``cfg["regularizers"]`` maps an ``env.penalty`` name to a weight (e.g. ``{"hand_tilt": 5}``,
+    keep the hand pointing down).  Like the reward's fixed regularisers (upright, table
+    contact, ...) they are the same for every controller, but they live outside psi, so
+    value checkpoints trained without them still load.  Empty / absent: the task reward only.
+    """
+    regs = {k: float(w) for k, w in (cfg.get("regularizers") or {}).items() if float(w) != 0.0}
+    norm = NORMS["smooth_l2"]
+
+    def stage(x, u, p):
+        c = reward.stage_cost(env, x, u, p)
+        for name, w in regs.items():
+            c = c + env.dt * w * norm(env.penalty(x, name)[..., None])
+        return c
+
+    return stage
+
+
+def parse_regularizers(items) -> dict[str, float]:
+    """``["hand_tilt=5", ...]`` -> ``{"hand_tilt": 5.0}`` (command-line form of ``cfg["regularizers"]``)."""
+    out = {}
+    for item in items:
+        name, sep, w = item.partition("=")
+        if not sep or name not in REGULARIZERS:
+            raise ValueError(f"regularizer must be NAME=WEIGHT with NAME in {REGULARIZERS}, got {item!r}")
+        out[name] = float(w)
+    return out
+
+
+REGULARIZERS = ("hand_tilt",)
+
+
 def place_controller_psi(cfg: dict, reward: Reward, name: str, n: int) -> Tensor:
     """psi of a controller in PLACE_CONTROLLERS: the L2R weights for "L2R" / "V + L2R", goal-only otherwise."""
     return make_place_psi(reward, cfg["reward"]["l2r" if name.endswith("L2R") else "goal_only"], n)
@@ -223,7 +257,7 @@ def make_place_controller(cfg: dict, env: PandaDrawerPlace, reward: Reward, name
     spec = MPPIConfig(horizon=H, num_samples=m["num_samples"], num_iters=m["num_iters"],
                       noise_sigma=m["noise_sigma"], temperature=m["temperature"], update=m["update"],
                       num_knots=knots_for(H, knot_spacing))
-    stage = lambda x, u, p: reward.stage_cost(env, x, u, p)  # noqa: E731
+    stage = planner_stage_cost(cfg, env, reward)
     term = (lambda x, p: net(x, p)) if name.startswith("V") else None
     seed = cfg["eval"]["seed"] + 1 if seed is None else seed
     return MPCController(MPPI(env.step, stage, env.u_low, env.u_high, spec, terminal_cost_fn=term,
@@ -233,29 +267,41 @@ def make_place_controller(cfg: dict, env: PandaDrawerPlace, reward: Reward, name
 # --------------------------------------------------------------------------- #
 # value function
 # --------------------------------------------------------------------------- #
-def place_value_features(env: PandaDrawerPlace, reward: Reward):
-    """features(x, psi) -> (z [..., 42], term weights [..., n_terms]) for FeatureValue."""
+def place_value_features(env: PandaDrawerPlace, reward: Reward, version: str = "place_v1"):
+    """features(x, psi) -> (z [..., D], term weights [..., n_terms]) for FeatureValue (D from ``version``)."""
     w_idx = [reward._slices[name][0] for name in reward.terms]
 
     def features(x, psi):
         psi = psi.expand(*x.shape[:-1], psi.shape[-1])
-        return env.value_features(x), psi[..., w_idx]
+        return env.value_features(x, version), psi[..., w_idx]
 
     return features
 
 
 def make_place_value(env: PandaDrawerPlace, reward: Reward, hidden, out_dim, min_std: float = 0.02,
-                     members: int = 1, kappa: float = 1.0) -> FeatureValue:
+                     members: int = 1, kappa: float = 1.0, features: str = "place_v1") -> FeatureValue:
     """Task-C value on task-relative features; members > 1 gives a pessimistic ensemble (mean + kappa * std)."""
-    dims = (PandaDrawerPlace.VALUE_FEATURE_DIM, len(reward.terms))
+    dims = (PandaDrawerPlace.VALUE_FEATURE_VERSIONS[features], len(reward.terms))
     net = (EnsembleValueNet(*dims, hidden=hidden, out_dim=out_dim, members=members, kappa=kappa) if members > 1
            else ValueNet(*dims, hidden=hidden, out_dim=out_dim))
-    return FeatureValue(net, place_value_features(env, reward), min_std=min_std)
+    return FeatureValue(net, place_value_features(env, reward, features), min_std=min_std)
 
 
-def load_place_value(path, env: PandaDrawerPlace, reward: Reward) -> FeatureValue:
+def load_place_value(path, env: PandaDrawerPlace, reward: Reward, kappa: Optional[float] = None) -> FeatureValue:
+    """Load a task-C value checkpoint with the feature version it was trained on (``place_v1`` if untagged).
+
+    ``kappa`` overrides the ensemble's pessimism (mean + kappa * std) at evaluation time.
+    """
     ckpt = torch.load(path, weights_only=False)
-    return FeatureValue(value_from_checkpoint(ckpt), place_value_features(env, reward)).eval()
+    version = ckpt.get("features", "place_v1")
+    net = value_from_checkpoint(ckpt)
+    if net.config()["nx"] != PandaDrawerPlace.VALUE_FEATURE_VERSIONS[version]:
+        raise ValueError(f"{path}: network input {net.config()['nx']} does not match features {version!r}")
+    if kappa is not None:
+        if not hasattr(net, "kappa"):
+            raise ValueError(f"{path}: kappa only applies to an ensemble value")
+        net.kappa = float(kappa)
+    return FeatureValue(net, place_value_features(env, reward, version)).eval()
 
 
 @torch.no_grad()

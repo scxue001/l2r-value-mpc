@@ -29,6 +29,7 @@ from rloc.eval.place import (
     load_place_value,
     make_place_controller,
     make_place_envs,
+    parse_regularizers,
     place_controller_psi,
     run_place_episodes,
 )
@@ -66,6 +67,10 @@ def add_experiment_args(parser: argparse.ArgumentParser, mode: str) -> None:
     parser.add_argument("--seed", type=int, help=f"start-state seed (default: eval.seed + {SEED_OFFSETS[mode]})")
     parser.add_argument("--controller-seed", type=int, help="common MPPI seed (default: eval.seed + 1)")
     parser.add_argument("--fidelity", choices=["real", "plan"], default="real", help="episode dynamics model")
+    parser.add_argument("--regularizer", nargs="*", default=[], metavar="PENALTY=WEIGHT",
+                        help="fixed planner regularizers for every MPC controller, e.g. hand_tilt=5")
+    parser.add_argument("--kappa", type=float, default=None,
+                        help="override the value ensemble's pessimism kappa (V = mean + kappa * std) at evaluation")
 
 
 def parse_grid(args, value_only: bool = False) -> tuple[list[str], list[int]]:
@@ -248,6 +253,9 @@ def run_experiment(
 
     config_bytes = args.config.read_bytes()
     cfg = yaml.safe_load(config_bytes)
+    regularizers = parse_regularizers(getattr(args, "regularizer", None) or [])
+    if regularizers:
+        cfg["regularizers"] = regularizers
     base_seed = cfg["eval"]["seed"]
     seed = base_seed + SEED_OFFSETS[mode] if args.seed is None else args.seed
     controller_seed = base_seed + 1 if args.controller_seed is None else args.controller_seed
@@ -281,6 +289,10 @@ def run_experiment(
                     "machine": platform.machine(), "system": platform.system()},
         "candidates": [asdict(candidate) for candidate in candidates],
     }
+    if getattr(args, "kappa", None) is not None:  # only when set, so earlier manifests still resume
+        manifest["value_kappa"] = args.kappa
+    if regularizers:
+        manifest["regularizers"] = regularizers
     out.parent.mkdir(parents=True, exist_ok=True)
     path = out.with_suffix(".manifest.json")
     episodes_out = out.with_suffix(".episodes.csv")
@@ -310,7 +322,7 @@ def run_experiment(
                 for key, candidate in pending:
                     ckpt, name, H = candidate.ckpt, candidate.controller, candidate.H
                     if ckpt and ckpt != loaded_path:
-                        net = load_place_value(ckpt, plan, reward)
+                        net = load_place_value(ckpt, plan, reward, kappa=getattr(args, "kappa", None))
                         if file_hash(Path(ckpt)) != checkpoints[ckpt]:
                             raise ValueError(f"checkpoint changed during evaluation: {ckpt}")
                         loaded_path = ckpt

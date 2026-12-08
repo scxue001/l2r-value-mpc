@@ -24,10 +24,16 @@ if [[ -n "${SLURM_ARRAY_TASK_ID:-}" ]]; then
   out="$out/parts/$SLURM_ARRAY_TASK_ID"
 fi
 
+# RLOC_COMPARE_REG (e.g. "hand_tilt=5"): fixed planner regularizer for every MPC controller, as
+# used to train a *_tilt arm of hpc/train_place_v2.sbatch (baselines get it too, for a fair table).
+reg=()
+[[ -n "${RLOC_COMPARE_REG:-}" ]] && reg=(--regularizer ${RLOC_COMPARE_REG})
+
 "$PY" scripts/compare_place.py \
   --ckpt "$ckpt" \
   --controllers "$controllers" \
-  --horizons 5,10 \
+  ${reg[@]+"${reg[@]}"} \
+  --horizons ${RLOC_COMPARE_HORIZONS:-5,10} \
   --episodes 32 \
   --max-steps 300 \
   --seed 500 \

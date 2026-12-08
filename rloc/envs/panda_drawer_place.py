@@ -85,6 +85,7 @@ class PandaDrawerPlaceConfig:
     # success: block resting inside the drawer, upright, released, for t_hold
     tol_rest_z: float = 0.01  # block centre within this of the drawer-floor resting height [m]
     tol_tilt_deg: float = 10.0
+    hand_tol_deg: float = 30.0  # hand tilt at which the "hand_tilt" penalty reaches 1
     t_hold: float = 0.5
     require_closed: bool = False  # also require the drawer to be closed again
     tol_closed: float = 0.01  # drawer opening counted as closed [m]
@@ -180,6 +181,28 @@ class PandaDrawerPlace(BatchedEnv):
         mujoco.mj_forward(m, d)
         self._slot0 = torch.tensor(d.site("drawer_slot").xpos, dtype=torch.float32)
         self._drawer_axis = torch.tensor(d.xaxis[m.joint("drawer_slide").id], dtype=torch.float32)
+
+        # Fixed body rotations along the chain world -> link0 -> ... -> link7 -> hand, for the
+        # torch forward kinematics of the hand orientation (hand_rot).  Every arm joint is a
+        # hinge about its body's z axis at the body origin (checked here).
+        chain, b = [], m.body("hand").id
+        while b != 0:
+            chain.append(b)
+            b = int(m.body_parentid[b])
+        chain.reverse()
+        joint_of = {int(m.jnt_bodyid[m.joint(f"joint{i + 1}").id]): i for i in range(N_ARM)}
+        fixed, joints = [], []
+        for b in chain:
+            R = np.zeros(9)
+            mujoco.mju_quat2Mat(R, m.body_quat[b])
+            fixed.append(R.reshape(3, 3))
+            joints.append(joint_of.get(b))
+        for i in range(N_ARM):
+            j = m.joint(f"joint{i + 1}").id
+            if not (np.allclose(m.jnt_axis[j], [0, 0, 1]) and np.allclose(m.jnt_pos[j], 0)):
+                raise RuntimeError("hand_rot expects every arm joint to be a hinge about z at its body origin")
+        self._fk_fixed = torch.tensor(np.stack(fixed), dtype=torch.float32)
+        self._fk_joint = joints  # arm joint index of each chain body (None: no joint)
 
         self.nthread = c.n_threads or available_cpus()
         self._datas = [mujoco.MjData(m) for _ in range(self.nthread)]
@@ -324,6 +347,9 @@ class PandaDrawerPlace(BatchedEnv):
             return x[..., self.i_flag["arm_table"]]
         if name == "cabinet_contact":
             return x[..., self.i_flag["arm_cabinet"]]
+        if name == "hand_tilt":  # hand z axis away from straight down: 1 at hand_tol_deg, capped at 4
+            cos = (-self.hand_rot(x)[..., 2, 2]).clamp(-1.0, 1.0)
+            return ((1.0 - cos) / (1.0 - math.cos(math.radians(self.cfg.hand_tol_deg)))).clamp(max=4.0)
         raise KeyError(f"unknown penalty {name!r}")
 
     # ------------------------------------------------------------------ #
@@ -368,28 +394,71 @@ class PandaDrawerPlace(BatchedEnv):
         return reward.pack(spec) if n is None else reward.pack_batch(n, spec)
 
     # ------------------------------------------------------------------ #
-    # value-function input (provisional)
+    # hand orientation (torch forward kinematics, batched)
     # ------------------------------------------------------------------ #
-    def value_features(self, x: Tensor) -> Tensor:
-        """Task-relative input for V: [..., 42].  A first guess, to be revisited with value iteration.
+    def hand_rot(self, x: Tensor) -> Tensor:
+        """Rotation matrix [..., 3, 3] of the hand body in the world (columns = hand x, y, z axes).
 
-        block - slot (3), palm - block (3), block z axis (3), block yaw as
-        (cos 4y, sin 4y) (2), gripper opening (1), g_ref - opening (1),
+        Rotation-only forward kinematics of the arm joints in x; matches MuJoCo's ``xmat``
+        of the ``hand`` body.  Differentiable and batched, unlike ``hand_yaw``.
+        """
+        q = x[..., :N_ARM]
+        R = None
+        for k, j in enumerate(self._fk_joint):
+            Rk = self._fk_fixed[k].to(q.dtype)
+            if j is not None:
+                c, s = torch.cos(q[..., j]), torch.sin(q[..., j])
+                z, o = torch.zeros_like(c), torch.ones_like(c)
+                Rz = torch.stack([c, -s, z, s, c, z, z, z, o], -1).reshape(*q.shape[:-1], 3, 3)
+                Rk = Rk @ Rz
+            R = Rk.expand(*q.shape[:-1], 3, 3) if R is None else R @ Rk
+        return R
+
+    # ------------------------------------------------------------------ #
+    # value-function input
+    # ------------------------------------------------------------------ #
+    VALUE_FEATURE_VERSIONS = {"place_v1": 42, "place_v2": 49}
+    VALUE_FEATURE_DIM = VALUE_FEATURE_VERSIONS["place_v1"]
+
+    def value_features(self, x: Tensor, version: str = "place_v1") -> Tensor:
+        """Task-relative input for V.
+
+        ``place_v1`` [..., 42]: block - slot (3), palm - block (3), block z axis (3),
+        block yaw as (cos 4y, sin 4y) (2), gripper opening (1), g_ref - opening (1),
         drawer opening (1), palm - handle (3), block velocity (6), arm qdot (7),
         servo lag q_ref - q (7), contact flags (5).  Absolute joint angles are
         left out for the reason given in ``PandaPush.value_features``.
+
+        ``place_v2`` [..., 49]: v1 plus the hand orientation, which v1 cannot see at all
+        (turning the hand 45 degrees about the vertical changes v1 by ~3e-5):
+
+        * hand z axis (3): hand tilt.  Every r35 "V + goal only" failure tilted the hand
+          beyond 45 degrees (up to palm up) before grasping; no success went past 38.
+        * hand yaw relative to the block, (cos 4d, sin 4d) (2): fingers lined up with the
+          block's faces (fingers symmetric under a half turn, block under a quarter turn).
+        * hand yaw in the world, (cos 2h, sin 2h) (2): which way the 20 cm wide hand lies.
+          Lowering a block that is not deep enough in the drawer with the hand across the
+          drawer front leaves the hand resting on the front panel (r35 "V + L2R" failures).
         """
+        if version not in self.VALUE_FEATURE_VERSIONS:
+            raise ValueError(f"unknown value feature version {version!r}; known: {list(self.VALUE_FEATURE_VERSIONS)}")
         box, palm = x[..., self.sl_box_pos], x[..., self.sl_palm]
-        yaw4 = 4.0 * self.box_yaw(x)
+        box_yaw = self.box_yaw(x)
+        yaw4 = 4.0 * box_yaw
         grip = self.gripper_opening(x)[..., None]
         qv, q = x[..., self.sl_qvel], x[..., :N_ARM]
-        return torch.cat([box - x[..., self.sl_slot], palm - box, self.box_zaxis(x),
-                          torch.stack([torch.cos(yaw4), torch.sin(yaw4)], -1),
-                          grip, x[..., self.i_gref, None] / GRIP_MAX - grip, self.drawer_opening(x)[..., None],
-                          palm - x[..., self.sl_handle], qv[..., self.slv_box], qv[..., :N_ARM],
-                          x[..., self.sl_qref] - q, x[..., self.sl_flags]], -1)
-
-    VALUE_FEATURE_DIM = 42
+        parts = [box - x[..., self.sl_slot], palm - box, self.box_zaxis(x),
+                 torch.stack([torch.cos(yaw4), torch.sin(yaw4)], -1),
+                 grip, x[..., self.i_gref, None] / GRIP_MAX - grip, self.drawer_opening(x)[..., None],
+                 palm - x[..., self.sl_handle], qv[..., self.slv_box], qv[..., :N_ARM],
+                 x[..., self.sl_qref] - q, x[..., self.sl_flags]]
+        if version == "place_v2":
+            R = self.hand_rot(x)
+            hand_yaw = torch.atan2(R[..., 1, 0], R[..., 0, 0])
+            rel4, abs2 = 4.0 * (hand_yaw - box_yaw), 2.0 * hand_yaw
+            parts += [R[..., :, 2], torch.stack([torch.cos(rel4), torch.sin(rel4)], -1),
+                      torch.stack([torch.cos(abs2), torch.sin(abs2)], -1)]
+        return torch.cat(parts, -1)
 
     # ------------------------------------------------------------------ #
     # geometry helpers
