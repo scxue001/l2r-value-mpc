@@ -147,6 +147,61 @@ def time_training(fvi: FittedValueIteration) -> dict:
     return times
 
 
+DEMO_PHASES = ("approach", "descend", "close", "lift", "carry", "lower", "release", "retreat")
+
+
+def build_demo_phase_pools(
+    cfg: dict, plan, demos: Demos, phases: list[str],
+) -> dict[str, torch.Tensor]:
+    """Group valid demonstration state indices by ScriptedPlaceController._phase."""
+    scripted = make_place_controller(cfg, plan, plan.default_reward(), "scripted")
+    states = demos.states()
+    grouped: dict[str, list[int]] = {phase: [] for phase in phases}
+    for i in range(len(states)):
+        phase = scripted._phase(states[i])[0]
+        if phase in grouped:
+            grouped[phase].append(i)
+    missing = [phase for phase, idx in grouped.items() if not idx]
+    if missing:
+        raise ValueError(f"no demonstration states found for phases: {missing}")
+    return {phase: torch.tensor(idx, dtype=torch.long) for phase, idx in grouped.items()}
+
+
+def sample_rollout_starts(
+    plan, demos: Demos | None, n: int, gen: torch.Generator,
+    demo_start_frac: float = 0.0, demo_start_range: tuple[float, float] = (0.0, 1.0),
+    phase_pools: dict[str, torch.Tensor] | None = None,
+) -> torch.Tensor:
+    """Mix fresh episode starts with intermediate demonstration states for partial rollouts."""
+    n_demo = int(round(demo_start_frac * n)) if demos is not None and demo_start_frac > 0 else 0
+    parts = []
+    if n - n_demo > 0:
+        parts.append(plan.sample_start_states(n - n_demo, gen, settle_steps=0))
+    if n_demo > 0:
+        if phase_pools is not None:
+            names = list(phase_pools)
+            base, rem = divmod(n_demo, len(names))
+            extra = set(torch.randperm(len(names), generator=gen)[:rem].tolist()) if rem else set()
+            flat = []
+            for i, name in enumerate(names):
+                k = base + (1 if i in extra else 0)
+                if k:
+                    pool = phase_pools[name]
+                    flat.append(pool[torch.randint(0, len(pool), (k,), generator=gen)])
+            idx = torch.cat(flat)
+            parts.append(demos.traj[demos._e[idx], demos._t[idx]])
+        else:
+            lo, hi = demo_start_range
+            ep = torch.randint(0, len(demos), (n_demo,), generator=gen)
+            lengths = demos.length[ep]
+            t_lo = (lo * lengths.float()).floor().long().clamp(max=lengths - 1)
+            t_hi = (hi * lengths.float()).ceil().long().clamp(max=lengths)
+            t_hi = torch.maximum(t_hi, t_lo + 1)
+            t = t_lo + (torch.rand(n_demo, generator=gen) * (t_hi - t_lo).float()).floor().long()
+            parts.append(demos.traj[ep, t])
+    return parts[0] if len(parts) == 1 else torch.cat(parts)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(ROOT / "configs/panda_drawer_place.yaml"))
@@ -159,11 +214,28 @@ def main():
     resume_group.add_argument("--resume-from", type=Path,
                               help="fork a full training checkpoint to new --ckpt and --out destinations")
     ap.add_argument("--demos", default=None, help="demonstrations file (default: demos.path)")
+    ap.add_argument("--demo-start-frac", type=float, default=0.0,
+                    help="fraction of on-policy rollout starts sampled from successful demonstrations")
+    ap.add_argument("--demo-start-range", type=float, nargs=2, default=[0.0, 1.0], metavar=("MIN", "MAX"),
+                    help="normalized [MIN, MAX) step range within each demonstration episode for rollout starts")
+    ap.add_argument("--demo-start-phases", nargs="+", choices=DEMO_PHASES, default=None,
+                    help="stratify demonstration rollout starts equally across these manipulation phases")
+    ap.add_argument("--reset-rollout-buffer", action="store_true",
+                    help="with --resume-from, clear the inherited rollout replay buffer before continuing")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
                     help="override value.* settings, e.g. --set states_per_iter=256 eval_every=1 (for quick runs)")
     args = ap.parse_args()
     if args.resume_from is not None and (args.out is None or args.ckpt is None):
         ap.error("--resume-from requires explicit --ckpt and --out destinations")
+    if args.reset_rollout_buffer and args.resume_from is None:
+        ap.error("--reset-rollout-buffer requires --resume-from")
+    if not 0.0 <= args.demo_start_frac <= 1.0:
+        ap.error("--demo-start-frac must be in [0, 1]")
+    if args.demo_start_phases and args.demo_start_frac <= 0.0:
+        ap.error("--demo-start-phases requires --demo-start-frac > 0")
+    lo, hi = args.demo_start_range
+    if not (0.0 <= lo < hi <= 1.0):
+        ap.error("--demo-start-range must satisfy 0 <= MIN < MAX <= 1")
     if args.threads is not None and args.threads < 1:
         ap.error("--threads must be positive")
     out = Path(args.out or ROOT / "results/place_value").resolve()
@@ -214,16 +286,29 @@ def train(args, out: Path, ckpt: Path):
             sys.exit(f"requested total iterations {vc['iterations']} cannot continue round {start_round}")
         if fork is not None:
             fork["round"] = start_round
+            if args.reset_rollout_buffer:
+                fork["reset_rollout_buffer"] = True
         else:
             fork = resume.get("provenance", {}).get("fork")
 
-    use_demos = any(vc.get(k, 0) > 0 for k in ("demo_frac", "pretrain_steps", "demo_anchor_frac"))
+    demo_start_phases = list(dict.fromkeys(args.demo_start_phases)) if args.demo_start_phases else None
+    use_demos = (
+        any(vc.get(k, 0) > 0 for k in ("demo_frac", "pretrain_steps", "demo_anchor_frac"))
+        or args.demo_start_frac > 0
+    )
     dpath = ROOT / Path(args.demos or cfg["demos"]["path"]) if use_demos else None
     if dpath is not None and not dpath.is_file():
         sys.exit(f"{dpath} not found: collect it with python scripts/collect_place_demos.py "
                  "(or set value.demo_frac, demo_anchor_frac and pretrain_steps to 0)")
     provenance = {"config": cfg, "threads": threads, "fork": fork,
                   "demos": file_identity(dpath) if dpath is not None else None}
+    if args.demo_start_frac > 0:
+        provenance["demo_starts"] = (
+            {"frac": float(args.demo_start_frac), "phases": demo_start_phases}
+            if demo_start_phases is not None
+            else {"frac": float(args.demo_start_frac),
+                  "range": [float(args.demo_start_range[0]), float(args.demo_start_range[1])]}
+        )
     previous = resume.get("provenance") if args.resume else None
     if previous is not None and fork is not None:
         prev_config = previous["config"]
@@ -236,6 +321,9 @@ def train(args, out: Path, ckpt: Path):
             sys.exit(f"existing run config differs: {provenance_path}")
     write_json(provenance_path, provenance)
     if args.resume_from is not None:
+        if args.reset_rollout_buffer:
+            resume["fvi"]["buf_x"] = None
+            resume["fvi"]["buf_p"] = None
         # Commit the inherited state first so an interruption before the first
         # new round can resume locally with the same full training state.
         atomic_save({**resume, "provenance": provenance}, resume_path)
@@ -250,9 +338,14 @@ def train(args, out: Path, ckpt: Path):
     i_palm = reward._slices["palm_to_block"][0]
 
     demos = None
+    phase_pools = None
     if dpath is not None:
         demos = Demos.load(dpath)
         print(f"demonstrations: {len(demos)} successful episodes, {demos.num_states} states ({dpath})", flush=True)
+        if demo_start_phases is not None:
+            phase_pools = build_demo_phase_pools(cfg, plan, demos, demo_start_phases)
+            counts = {phase: len(idx) for phase, idx in phase_pools.items()}
+            print(f"demo start phase pools: {counts}", flush=True)
 
     def demo_psi(starts, g):  # the reward does not depend on where the block started
         return sample_psi(len(starts), g)
@@ -273,7 +366,8 @@ def train(args, out: Path, ckpt: Path):
         return x, psi
 
     def sample_starts(n, g):
-        return plan.sample_start_states(n, g, settle_steps=0)
+        return sample_rollout_starts(plan, demos, n, g, args.demo_start_frac,
+                                     tuple(args.demo_start_range), phase_pools)
 
     with torch.random.fork_rng(devices=[]):
         torch.random.default_generator.manual_seed(vc["seed"])
@@ -292,6 +386,11 @@ def train(args, out: Path, ckpt: Path):
                                sample_demos=sample_demos if demos is not None else None)
     if resume is not None:
         fvi.load_state_dict(resume["fvi"])
+        for group in fvi.opt.param_groups:
+            group["lr"] = vc["lr"]
+            group["weight_decay"] = vc["weight_decay"]
+        print(f"optimizer hyperparameters: lr={fvi.opt.param_groups[0]['lr']:.2e}, "
+              f"weight_decay={fvi.opt.param_groups[0]['weight_decay']:.2e}", flush=True)
     elif demos is not None and vc.get("pretrain_steps", 0) > 0:  # V_0 := fit to the demonstrations' costs
         t0 = time.perf_counter()
         xd, pd, gd = demos.sample(vc["pretrain_samples"], seeded(vc["seed"] + 30), demo_psi, stage)
@@ -381,7 +480,8 @@ def train(args, out: Path, ckpt: Path):
     ax[2].set(xlabel="round", ylim=(-0.05, 1.05), title=f"closed loop, H = {vc['eval_horizon']}, goal-only reward")
     ax[2].legend()
     if demos is not None:
-        ax[3].plot([r["iteration"] for r in ev], [r["demo_corr"] for r in ev], "o-")
+        ev_demo = [r for r in ev if "demo_corr" in r]
+        ax[3].plot([r["iteration"] for r in ev_demo], [r["demo_corr"] for r in ev_demo], "o-")
         ax[3].set(xlabel="round", ylabel="corr(V, G)", ylim=(-0.05, 1.05), title="V vs. demonstration cost-to-go")
     fig.tight_layout()
     fig.savefig(out / "learning_curve.png", dpi=120)

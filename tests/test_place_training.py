@@ -4,15 +4,17 @@ import csv
 import json
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 import torch
 import yaml
 
+from rloc.core.demos import Demos
 from rloc.eval.common import ROOT, load_config
 from scripts import train_value_place
 from scripts.ablate_place_rollouts import arm_configs
-from scripts.train_value_place import file_identity
+from scripts.train_value_place import file_identity, sample_rollout_starts
 
 
 def test_arm_configs_only_change_rollout_length_between_arms():
@@ -99,3 +101,92 @@ def test_paired_continuation(tmp_path, monkeypatch):
         assert [r["iteration"] for r in rows] == ["1", "2"]
         for key in ("rollout_s", "training_targets_s", "fit_s", "eval_bellman_s", "eval_rollout_s"):
             assert float(rows[-1][key]) > 0
+
+
+def test_sample_rollout_starts_respects_fraction_and_range():
+    plan = SimpleNamespace(
+        sample_start_states=lambda n, g, settle_steps=0: torch.full((n, 1), -1.0),
+    )
+    traj = torch.arange(12, dtype=torch.float32).reshape(1, 12, 1)
+    demos = Demos(traj, torch.zeros(1, 11, 1), torch.tensor([10]), torch.zeros(1, 1))
+    gen = torch.Generator().manual_seed(0)
+
+    home_only = sample_rollout_starts(plan, demos, 6, gen, demo_start_frac=0.0)
+    assert torch.equal(home_only, torch.full((6, 1), -1.0))
+
+    mixed = sample_rollout_starts(plan, demos, 8, gen, demo_start_frac=0.75, demo_start_range=(0.2, 0.8))
+    assert mixed.shape == (8, 1)
+    assert torch.equal(mixed[:2], torch.full((2, 1), -1.0))
+    assert ((mixed[2:] >= 2.0) & (mixed[2:] < 8.0)).all()
+
+    pools = {"lift": torch.tensor([1, 2]), "release": torch.tensor([8, 9])}
+    strat = sample_rollout_starts(plan, demos, 8, gen, demo_start_frac=0.5, phase_pools=pools)
+    assert strat.shape == (8, 1)
+    assert torch.equal(strat[:4], torch.full((4, 1), -1.0))
+    assert ((strat[4:6] >= 1.0) & (strat[4:6] <= 2.0)).all()
+    assert ((strat[6:8] >= 8.0) & (strat[6:8] <= 9.0)).all()
+
+
+def test_mid_demo_rollout_fork_and_buffer_reset(tmp_path):
+    def run(*args, check=True):
+        result = subprocess.run([sys.executable, str(ROOT / "scripts/train_value_place.py"), *map(str, args)],
+                                cwd=ROOT, capture_output=True, text=True, timeout=45)
+        if check:
+            assert result.returncode == 0, result.stdout + result.stderr
+        return result
+
+    config = tmp_path / "cfg.yaml"
+    cfg = load_config(ROOT / "configs/panda_drawer_place.yaml")
+    cfg["mppi"]["num_samples"] = 2
+    cfg["value"].update(iterations=1, hidden=[8], out_dim=4, ensemble_members=2, states_per_iter=8,
+                        demo_frac=0, demo_anchor_frac=0, pretrain_steps=0, train_steps=1, batch_size=4,
+                        anchor_states=2, anchor_pool=8, rollout_starts=2, rollout_steps=2, rollout_horizon=1,
+                        rollout_buffer=16, return_states=2, target_horizon=2, target_knots=2,
+                        target_samples=2, target_iters=1, target_chunk=4, eval_every=1, eval_horizon=1,
+                        eval_episodes=1, eval_steps=1, heldout_states=2)
+    config.write_text(yaml.safe_dump(cfg))
+
+    demos_path = tmp_path / "demos.pt"
+    from rloc.eval.place import make_place_envs
+
+    plan, real, _ = make_place_envs(cfg, n_threads=1)
+    try:
+        x0 = plan.sample_start_states(2, torch.Generator().manual_seed(0), settle_steps=0)
+    finally:
+        plan.close()
+        real.close()
+    traj = x0[:, None].expand(2, 6, -1).clone()
+    torch.save({
+        "traj": traj, "ctrl": torch.zeros(2, 5, 8), "length": torch.tensor([5, 5]),
+        "targets": torch.zeros(2, 3), "success": torch.tensor([True, True]),
+    }, demos_path)
+
+    bad = run("--config", config, "--reset-rollout-buffer", check=False)
+    assert bad.returncode and "--reset-rollout-buffer requires --resume-from" in bad.stderr
+
+    base_ckpt = tmp_path / "base.pt"
+    run("--config", config, "--ckpt", base_ckpt, "--out", tmp_path / "base", "--threads", 1)
+    base_resume = base_ckpt.with_suffix(".resume.pt")
+
+    mid_ckpt = tmp_path / "mid.pt"
+    mid_out = tmp_path / "mid"
+    run("--config", config, "--ckpt", mid_ckpt, "--out", mid_out, "--threads", 1,
+        "--demos", demos_path, "--resume-from", base_resume, "--iterations", 2,
+        "--demo-start-frac", 0.5, "--demo-start-phases", "approach", "--reset-rollout-buffer",
+        "--set", "lr=0.0003")
+    state = torch.load(mid_ckpt.with_suffix(".resume.pt"), weights_only=False)
+    assert state["provenance"]["fork"]["reset_rollout_buffer"] is True
+    assert state["provenance"]["demo_starts"] == {"frac": 0.5, "phases": ["approach"]}
+    assert state["fvi"]["opt"]["param_groups"][0]["lr"] == pytest.approx(0.0003)
+    assert len(state["fvi"]["history"]) == 2
+    assert state["fvi"]["buf_x"].shape[0] == 4  # cleared base buffer (4), then added round 2 only (4)
+
+    mismatch = run("--config", config, "--ckpt", mid_ckpt, "--out", mid_out, "--threads", 1,
+                   "--demos", demos_path, "--resume", "--iterations", 3, check=False)
+    assert mismatch.returncode and "differ" in mismatch.stderr
+    run("--config", config, "--ckpt", mid_ckpt, "--out", mid_out, "--threads", 1,
+        "--demos", demos_path, "--resume", "--iterations", 3,
+        "--demo-start-frac", 0.5, "--demo-start-phases", "approach", "--set", "lr=0.0003")
+    state3 = torch.load(mid_ckpt.with_suffix(".resume.pt"), weights_only=False)
+    assert state3["fvi"]["buf_x"].shape[0] == 8
+    assert state3["fvi"]["opt"]["param_groups"][0]["lr"] == pytest.approx(0.0003)
