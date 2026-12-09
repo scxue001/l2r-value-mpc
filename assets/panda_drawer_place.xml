@@ -1,0 +1,77 @@
+<mujoco model="panda drawer place">
+  <!-- Task C: the Franka Panda picks up a block and puts it in a drawer.
+
+       Same table, robot and lighting as task A (panda_push.xml); the cabinet
+       and drawer come from drawer.xml (shared with task B).  The block is a
+       5 cm cube: the Panda's fingers open to 8 cm, so task A's 8 cm block
+       cannot be grasped.
+
+       Frames: world z up, robot base at the origin, table in front (+x),
+       table top at z = 0.42 m.  Cabinet centred at (0.74, 0.25); the drawer
+       opens towards the robot.  The block starts on the table at y < 0, to
+       the right of the cabinet as seen from the robot.
+
+       rloc/envs/panda_drawer_place.py sets the start state (arm at "home",
+       gripper open, drawer opening, block pose); do not rely on the "home"
+       keyframe of panda.xml alone, it does not know about the block or the drawer. -->
+  <include file="franka_emika_panda/panda.xml"/>
+  <include file="drawer.xml"/>
+
+  <!-- meshdir is resolved from the top-level file, so point it at the menagerie assets. -->
+  <compiler meshdir="franka_emika_panda/assets"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="150" elevation="-30" offwidth="1280" offheight="720"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3"
+      markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
+    <material name="table" rgba="0.62 0.48 0.33 1"/>
+    <material name="block" rgba="0.85 0.35 0.15 1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" material="groundplane"/>
+
+    <!-- table: x in [0.30, 0.90], y in [-0.45, 0.45], top at z = 0.42 -->
+    <geom name="table" type="box" size="0.3 0.45 0.21" pos="0.6 0 0.21" material="table" friction="0.5"/>
+
+    <!-- the block: 5 cm cube, 0.1 kg.  priority=1: its friction and condim
+         are used for every contact it is in.  condim 4 adds torsional friction
+         (0.02 m): without it the block turns about the finger axis (the contact
+         normal) and tilts in the hand. -->
+    <body name="box" pos="0.50 -0.15 0.445">
+      <freejoint name="box_joint"/>
+      <inertial pos="0 0 0" mass="0.1" diaginertia="4.17e-5 4.17e-5 4.17e-5"/>
+      <geom name="box" type="box" size="0.025 0.025 0.025" material="block" friction="1.0 0.02 0.0001"
+            condim="4" priority="1"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <!-- with the gripper closed the two finger pads press on each other: ignore that -->
+    <exclude body1="left_finger" body2="right_finger"/>
+  </contact>
+
+  <sensor>
+    <framepos   name="box_pos"     objtype="xbody" objname="box"/>
+    <framezaxis name="box_zaxis"   objtype="xbody" objname="box"/>
+    <!-- the "palm" point (between the fingertips) is hand_pos + PALM_OFFSET * hand_zaxis -->
+    <framepos   name="hand_pos"    objtype="xbody" objname="hand"/>
+    <framezaxis name="hand_zaxis"  objtype="xbody" objname="hand"/>
+    <framepos   name="drawer_slot" objtype="site"  objname="drawer_slot"/>
+    <framepos   name="handle"      objtype="site"  objname="handle"/>
+    <!-- contact flags (number of contacts found, 0 = none) -->
+    <contact    name="arm_table"   subtree1="link1"   geom2="table"   data="found"/>
+    <contact    name="arm_cabinet" subtree1="link1"   body2="cabinet" data="found"/>
+    <contact    name="left_box"    body1="left_finger"  geom2="box"   data="found"/>
+    <contact    name="right_box"   body1="right_finger" geom2="box"   data="found"/>
+    <contact    name="hand_box"    body1="hand"         geom2="box"   data="found"/>
+  </sensor>
+</mujoco>

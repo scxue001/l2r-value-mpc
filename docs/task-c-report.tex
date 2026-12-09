@@ -1,0 +1,103 @@
+% Compile from docs/ with latexmk -pdf task-c-report.tex (IEEEtran).
+% Task C results, written to be merged into the final report.  Figures come from
+% scripts/merge_place_compare.py (results/place_final/); numbers from its tables.
+\documentclass[conference,letterpaper]{IEEEtran}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../results/place_final/}}
+\title{Task C: Putting a Block in a Drawer\\
+with a Learned Terminal Value}
+\author{\IEEEauthorblockN{Yuxin Zhu (yz11952)}
+\IEEEauthorblockA{ROB-GY 6323 project ``Language to Rewards with a Learned Value Function'', Dec 2026}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A simulated Franka Panda must grasp a block, carry it over an open drawer and let go. A sampling MPC with a fixed Language-to-Rewards (L2R) style cost cannot do this at any horizon we tried. Following the instructor's feedback, we compare short-horizon MPC with a learned terminal value against longer-horizon MPC without one at equal compute time. On 32 held-out episodes, the value-guided controller places 18 blocks at 22\,ms per control step. The same cost without the value places at most 4 at any horizon up to 139\,ms per step. Most remaining failures stop before the fingers close on the block. The task also runs from the states where the drawer-opening task (task B) ends, once the hand has let go of the handle and returned home.
+\end{abstract}
+
+\section{Task and controllers}
+The scene combines task A's table and Panda with a 5\,cm block and a cabinet whose drawer model is shared with task B. Every 40\,ms the controller sets seven joint-target velocities and a gripper command. An episode starts with the arm at home, the gripper open, the drawer open by 22\,cm and the block on the table beside the cabinet. It succeeds when the block rests upright on the drawer floor, untouched by the hand, for 0.5\,s. Episodes last up to 12\,s.
+
+The goal-only cost penalizes the block's distance to its slot in the drawer, block tilt, contact of the arm with the table and cabinet, and effort. The L2R weighting adds palm-to-block attraction, as an L2R template would~\cite{l2r}. Neither can say ``close the gripper, then open it again'': that sequence is what the value has to supply. A hand-written \emph{staged shaping} cost adds stage logic to the goal-only cost. Before the block is held, it reaches the block from above with the fingers aligned and closes them at the block. While holding, it lifts the block clear of the drawer walls and opens the fingers once the block is low over the floor. It reads the stage from the state, which a fixed L2R cost cannot do. A scripted state-feedback controller with inverse kinematics places 32 of 32 blocks and supplies demonstrations.
+
+All MPC controllers use predictive sampling~\cite{mjpc}: 256 samples and one update per control step on a 5\,ms planner model, with one spline knot every five steps beyond $H=5$. Execution uses a separate model with 2\,ms physics steps. The value-guided controllers add $V_\theta(x_H;\psi)$ at the end of each sample, the mean plus one standard deviation of a five-network ensemble.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{success_vs_compute.png}
+  \caption{Held-out success against wall-clock time per control step, 32 episodes per point with 95\% Wilson intervals. Along each line the horizon is $H=1,2,3,5,10,20,40$. Time is the median over three runs of 20 steps of one episode on an Apple M2 Max with 12 threads, including one step of the execution model. Solid lines use the learned value.}
+  \label{fig:compute}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{stages.png}
+  \caption{Furthest stage reached in each held-out episode, at $H=3$, 5 and 10. Without a value, the goal-only cost never touches the block, and L2R grasps but rarely lifts. With the value, most failures stop after touching the block, before both fingers hold it.}
+  \label{fig:stages}
+\end{figure*}
+
+\section{Learning and selecting the value}
+Fitted value iteration follows task A: 10-step targets from a sampling planner that uses the previous value, on-policy states with a replay buffer, and 251 scripted demonstrations seeding grasping, carrying and release. A first run (round 35) placed 13 of 32 held-out blocks at $H=10$. On development starts, its goal-only failures tilted the hand beyond $45^\circ$ and never grasped. Its L2R failures held the block a few centimetres above the drawer floor until time ran out. Its 42 input features contained no hand orientation, and 2\,s rollouts from home rarely reached the release phase.
+
+We retrained from round 0 for 40 rounds with three changes. New features add the hand's approach axis and yaw relative to the block (49 features, from differentiable forward kinematics). Phase starts begin 37.5\% of the rollouts from demonstration states stratified over all eight scripted phases. A hand-tilt penalty is added to the planner. All three variants use phase starts: new features with and without the tilt penalty, and the old features with it. Before the runs we fixed the rule: a candidate replaces round 35 only if it places at least 22 of 32 selection blocks (seed 900) with the L2R cost at $H=10$; round 35 placed 18. Of 14 candidates (three variants at rounds 25--40, and round 35 with the tilt penalty at two weights), only the variant with both new features and phase starts passes, at round 40: 24/32 (Wilson 95\% interval 58--87\%), and 19/32 with the goal-only cost. Selecting the best of 14 makes these numbers optimistic, so the held-out seed decides. The held-out seed 500 was not used in training or selection.
+
+\section{Short horizon with a value vs.\ long horizon without}
+The value costs extra time at every plan, so we compare controllers at equal compute time per control step. Table~\ref{tab:sweep} and Fig.~\ref{fig:compute} show all controllers at seven horizons on the same 32 held-out starts, with the same planner random seed.
+
+\begin{table}[t]
+  \centering
+  \caption{Held-out blocks placed (of 32) and ms per control step}
+  \label{tab:sweep}
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lccccccc}
+    \hline
+    $H$ & 1 & 2 & 3 & 5 & 10 & 20 & 40 \\ \hline
+    Goal only & 0\,(3) & 0\,(6) & 0\,(10) & 0\,(16) & 0\,(33) & 0\,(68) & 0\,(142) \\
+    L2R & 0\,(4) & 0\,(7) & 1\,(11) & 0\,(19) & 4\,(45) & 0\,(80) & 0\,(139) \\
+    Staged & 5\,(5) & 4\,(9) & 11\,(13) & 8\,(21) & 9\,(44) & 3\,(84) & 0\,(168) \\
+    V + goal & 0\,(7) & 2\,(11) & 3\,(15) & 12\,(21) & \textbf{17}\,(48) & 5\,(80) & 0\,(141) \\
+    V + L2R & 0\,(8) & 2\,(12) & 5\,(15) & \textbf{18}\,(22) & \textbf{17}\,(44) & 7\,(73) & 0\,(139) \\ \hline
+    \multicolumn{8}{l}{Scripted controller: 32 at any $H$.}
+  \end{tabular}
+\end{table}
+
+With the same cost, the short-horizon controller with the value beats the long-horizon controller without it. We test each pairing with an exact McNemar test on the shared episodes. V + L2R at $H=5$ (22\,ms, 18/32, interval 39--72\%) placed every block that L2R placed at $H=10$, which takes twice the time (45\,ms, 4/32): 14 more, none fewer, $p<0.001$. L2R places none at $H=5$ (19\,ms) or $H=40$ (139\,ms). With the goal-only cost, the value raises 0/32 at every horizon up to 142\,ms to 17/32 at $H=10$ (48\,ms). A longer horizon does not substitute for the value: with 256 samples per step, every controller places 0/32 at $H=40$. We did not test whether more samples would recover the longer horizons; that would cost proportionally more time.
+
+Within the 40\,ms control period, the best controller with the value is V + L2R at $H=5$ (18/32). The best without it is staged shaping at $H=3$ (13\,ms, 11/32). The value-guided controller won 9 of these paired episodes and lost 2 ($p=0.065$), not significant at 32 episodes. The value thus does at least as well as the hand-written stage logic, without anyone writing that logic. It clearly beats the same cost used without it.
+
+Against round 35 on the same episodes, the retrained value raises V + L2R from 9 to 18 at $H=5$ and from 13 to 17 at $H=10$. It raises V + goal only from 4 to 12 and from 10 to 17.
+
+\section{Where the controllers fail}
+Fig.~\ref{fig:stages} counts, for each episode, the furthest stage it reached. Without the value, the goal-only cost never brings the hand to the block. The palm term of L2R does, and the fingers hold the block in 30--32 of 32 episodes. But L2R rarely lifts the block, because no fixed cost asks for the lift before the block can approach the slot. With the value, most failures stop earlier: after the fingers touch the block but before both hold it. This accounts for 10 of the 14 V + L2R failures at $H=5$ and 14 of the 15 V + goal-only failures at $H=10$. Grasping, not carrying or releasing, is now the main bottleneck.
+
+\section{Starting where task B stops}
+Task B's scripted controller opens the drawer by 18.6--19.1\,cm in 32 of 32 episodes (seed 500) and ends with the fingers closed on the handle. We start task C from those end states, with the block placed as in task C's own seed-500 starts (Table~\ref{tab:handoff}).
+
+Starting with the hand still on the handle fails: the scripted controller placed 2 of 8 blocks and the MPC controllers none (round-35 value). The drawer is not at its stop, so it slides both ways. On its way to the block, the hand pushes the drawer back to 0--13\,cm, which hides the slot under the cabinet top. Opening the gripper and backing off 6\,cm first does not help. A joint-space move to home pushes the drawer from 18 to 7\,cm.
+
+Instead, after letting go, the palm rises to 0.68\,m, above the cabinet top (0.55\,m) and the open drawer's walls. It moves across to above the home pose, descends, and the joints blend to home. All 32 arms reach home within 0.007\,rad, with the drawer still open by 17.1--17.9\,cm and the block untouched. From there, task C performs as from its own starts: each controller differs by at most one of 16 episodes. In the paired episodes, wins and losses split about evenly.
+
+\begin{table}[t]
+  \centering
+  \caption{Blocks placed of 16, own starts vs.\ after task B}
+  \label{tab:handoff}
+  \begin{tabular}{lccc}
+    \hline
+    Controller & Own start & After B & Only B / only own \\ \hline
+    Scripted & 16 & 15 & 0 / 1 \\
+    Staged, $H=3$ & 3 & 3 & 1 / 1 \\
+    V + L2R, $H=5$ & 8 & 9 & 3 / 2 \\
+    V + L2R, $H=10$ & 6 & 5 & 3 / 4 \\
+    V + goal, $H=10$ & 8 & 7 & 2 / 3 \\ \hline
+  \end{tabular}
+\end{table}
+
+\section{Limitations}
+Each value comes from one training seed, and each cell from 32 episodes. Intervals for 17--18 successes span about 35--70\%. The timings are means on one machine and do not count missed deadlines. V + goal only at $H=10$ (48\,ms) and V + L2R at $H=10$ (44\,ms) exceed the 40\,ms period on it. The handoff results come from 16 local episodes with a different batch than Table~\ref{tab:sweep}, so they pair only with each other. A 32-episode run on the cluster comes next. Rewards are hand-written; generating $\psi$ from language remains a separate milestone.
+
+\begin{thebibliography}{2}
+\bibitem{mjpc} T. Howell et al., \href{https://arxiv.org/abs/2212.00541}{``Predictive sampling: Real-time behaviour synthesis with MuJoCo,''} arXiv:2212.00541, 2022.
+\bibitem{l2r} W. Yu et al., \href{https://proceedings.mlr.press/v229/yu23a.html}{``Language to rewards for robotic skill synthesis,''} in \emph{Proc. Conf. on Robot Learning}, 2023, pp.~374--404.
+\end{thebibliography}
+\end{document}

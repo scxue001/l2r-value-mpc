@@ -1,0 +1,101 @@
+# Task C: the Franka Panda picks up a block and puts it in a drawer.
+# Defaults of the environment are in rloc/envs/panda_drawer_place.py
+# (PandaDrawerPlaceConfig); keys here override them.
+#
+# Scripts: run_place.py (one controller), collect_place_demos.py (scripted
+# demonstrations), train_value_place.py (fitted value iteration).
+env:
+  dt: 0.04               # control period [s] (8 planner substeps of 5 ms, 20 real substeps of 2 ms)
+  u_max: 1.0             # joint-target velocity bound [rad/s]
+  grip_speed: 0.1        # finger opening rate at |grip| = 1 [m/s]
+  grip_kp: 1000.0        # finger servo stiffness (Menagerie: 100 = 2.5 N on the block; 1000 = 25 N)
+  drawer_open_init: 0.22 # drawer fully open at the start; 0 = closed (task B, then C)
+  require_closed: false  # success also needs the drawer closed again
+  t_hold: 0.5
+
+# Reward weights (psi).  Terms not listed are disabled (weight 0).
+#   goal_only  "put the block in the drawer"         -> block_to_slot
+#   l2r        what an L2R template would add         -> + palm_to_block
+# The gripper term (open = 1 / closed = 0) is off: one fixed gripper target
+# cannot say "close, then open again", which is the multi-stage part of
+# this task (and what the learned value is meant to supply).
+# upright / table_contact / cabinet_contact / effort are fixed regularisers.
+reward:
+  goal_only: {block_to_slot: 5.0, upright: 5.0, table_contact: 5.0, cabinet_contact: 5.0, effort: 0.01}
+  l2r:       {block_to_slot: 5.0, palm_to_block: 5.0, upright: 5.0, table_contact: 5.0, cabinet_contact: 5.0,
+              effort: 0.01}
+
+mppi:                    # as task A
+  num_samples: 256
+  num_iters: 1
+  noise_sigma: 0.5
+  temperature: 0.02
+  update: best
+
+eval:
+  seed: 0
+  num_episodes: 16
+  max_steps: 400         # 16 s; the scripted controller needs about 5 s
+
+# Hand-written grasp-and-place controller (ScriptedPlaceConfig in rloc/eval/place.py);
+# keys here override its defaults.
+scripted: {}
+
+# Demonstrations for value iteration (scripts/collect_place_demos.py), on the
+# planner model, from the scripted controller.
+demos:
+  path: checkpoints/place_demos.pt
+  controller: scripted
+  episodes: 256
+  chunk: 64                # episodes run in parallel; the file is saved after each chunk
+  max_steps: 400
+  seed: 7
+
+# Fitted value iteration (scripts/train_value_place.py).  Same recipe as task A
+# (configs/panda_push.yaml has the reasons for each setting).
+value:
+  hidden: [256, 256, 256]
+  out_dim: 64
+  min_std: 0.1
+  ensemble_members: 5
+  ensemble_kappa: 1.0
+  iterations: 40
+  states_per_iter: 2048
+  rollout_frac: 0.5
+  rollout_buffer: 40000
+  return_states: 1024
+  return_weight: 0.5
+  rollout_starts: 64
+  rollout_steps: 50
+  rollout_horizon: 5
+  target_horizon: 10     # T in eq. (2): 0.4 s
+  target_knots: 4
+  target_samples: 128
+  target_iters: 2
+  target_chunk: 128
+  noise_sigma: 0.5
+  train_steps: 1000
+  batch_size: 512
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  anchor_weight: 1.0
+  anchor_states: 256
+  anchor_pool: 2048
+  seed: 0
+  # psi distribution: block_to_slot weight uniform in its range; palm_to_block
+  # 0 with probability palm_zero_prob, else uniform; regularisers as goal_only.
+  slot_weight_range: [3.0, 8.0]
+  palm_weight_range: [2.0, 8.0]
+  palm_zero_prob: 0.5
+  # Demonstrations: the short-horizon MPC never grasps the block on its own, so
+  # grasping, carrying and releasing states come from the scripted controller.
+  demo_frac: 0.4
+  demo_return_weight: 0.5
+  demo_anchor_frac: 0.5
+  pretrain_steps: 3000
+  pretrain_samples: 30000
+  eval_every: 5
+  eval_episodes: 8
+  eval_steps: 300
+  eval_horizon: 5
+  heldout_states: 1024
