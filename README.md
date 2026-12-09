@@ -5,6 +5,7 @@
 ROB-GY 6323 project: short-horizon MPC for multi-stage manipulation.
 
 Second preliminary report: [IEEE PDF](docs/second-preliminary-report.pdf) · [LaTeX source](docs/second-preliminary-report.tex).
+Task C write-up (draft for the final report, with the equal-compute comparison): [IEEE PDF](docs/task-c-report.pdf) · [LaTeX source](docs/task-c-report.tex).
 
 * The current experiments use hand-written parameters ψ of an L2R-style reward. The planned language interface will generate ψ from an instruction.
 * A sampling MPC optimises that reward.
@@ -26,6 +27,7 @@ This repository contains the toy problem (key and door), task A on a simulated F
   * reward + exact value.
 * **Evaluation:** closed-loop success, stages completed, steps, cost and time per step, plus value error against the exact solution.
 * **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. Without a value, the controllers need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. With the learned value, the goal-only reward succeeds in 75% of episodes at a 0.2 s plan that runs in real time (12% without it), and in 100% at 0.4 s. Getting there took long-horizon demonstrations to seed value iteration (the short-horizon controller never pushes the block, so plain value iteration never sees pushing) and a pessimistic value ensemble (otherwise the planner steers into states where V is wrongly low). See [Task A](#task-a-push-a-block-to-a-target).
+* **Franka Panda task C** (put a block in a drawer: grasp, lift, carry, release). Without a value, no horizon works. The goal-only reward never touches the block, and L2R grasps it but places at most 4 of 32 held-out blocks at any horizon up to 139 ms per step. The instructor asked whether short-horizon MPC with the learned value beats long-horizon MPC without it at the same compute time. It does: at 22 ms per step (H = 5), V + L2R places 18 of 32 (+14/−0 against L2R at H = 10, which takes twice the time, p < 0.001). That took retraining the value with hand-orientation features and rollouts started from every phase, and a selection rule fixed in advance. Task C also starts from task B's end states, after the hand lets go of the handle and returns home over the cabinet. See [Task C](#task-c-put-the-block-in-the-drawer).
 * **Tests:** 94 unit tests covering the reward API, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, task-C selection/diagnostics/rollout continuation/transfer/value features/staged shaping/starts from task B, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
 
 ## Toy problem
@@ -493,7 +495,15 @@ The initial 40-round run took 9,040 s including evaluation (`results/place_value
    * **Within the 40 ms control period** the best controller with V is `V + L2R` at `H = 5` (18/32) and the best without is `staged shaping` at `H = 3` (13 ms, 11/32): +9/−2, p = 0.065, not significant at 32 episodes. `horizon_sweep_budget.csv` pairs every V cell with the best cell without V that takes no longer per step.
    * **Against r35** on the same episodes: `V + L2R` 9 → 18 (`H = 5`) and 13 → 17 (`H = 10`); `V + goal only` 4 → 12 and 10 → 17.
    * **Furthest stage reached:** `goal only` never touches the block. `L2R` grasps in 30–32 of 32 episodes but rarely lifts. Most failures with V stop between touching and grasping the block (`V + L2R`, `H = 5`: 10 of 14; `V + goal only`, `H = 10`: 14 of 15), so grasping is the next bottleneck.
-   * Outputs in `results/place_final/`: `horizon_sweep.csv` (summary), `horizon_sweep.episodes.csv` (per episode), `horizon_sweep_budget.csv`, and the figures `success_vs_compute.png`, `stages.png` and `horizon_sweep.png`.
+   * Outputs in `results/place_final/`: `horizon_sweep.csv` (summary), `horizon_sweep.episodes.csv` (per episode), `horizon_sweep_budget.csv`, and the figures below and `horizon_sweep.png` (success and ms per step against H).
+
+   ![task C success against compute per control step](results/place_final/success_vs_compute.png)
+
+   *Success against wall-clock time per control step (32 held-out episodes per point, 95% Wilson intervals). Along each line H = 1, 2, 3, 5, 10, 20, 40 from left to right. Solid lines use the learned value. At any vertical line, every controller has the same compute budget.*
+
+   ![task C furthest stage reached](results/place_final/stages.png)
+
+   *Furthest stage each held-out episode reached, at H = 3, 5 and 10.*
 6. **Starting where task B stops** (`scripts/make_b_handoff.py`, `compare_place.py --starts-from`):
    * Task B's scripted controller (`main` at `4f10e2f`) opened the drawer in 32/32 episodes (`seed = 500`) to 18.6–19.1 cm and ended with the fingers closed on the handle. `data/handoff_b_scripted_seed500.json` keeps those end states (arm joints, fingers, finger target, drawer opening). Both tasks share the robot and `assets/drawer.xml`. Task C places the block as in its own `seed = 500` starts, so episodes pair with its own starts.
    * Starting C right there fails (`--handoff-exit hold`, 8 episodes, r35): scripted 2/8, `staged shaping` `H = 3` 0/8, `V + L2R` `H = 10` 0/8. The drawer is not at its 22 cm stop, so it slides both ways, and the hand on its way to the block pushes it back to 0–13 cm, which hides the slot under the cabinet top. Opening the gripper and backing off 6 cm first (`let_go`) does not help (`staged shaping` 1/8). A joint-space move to home pushes the drawer from 18 to 7 cm.
@@ -607,6 +617,31 @@ bash hpc/submit_compare.sh
 * Every array task uses the same episodes, because they depend only on the config's seed.
 * Each task saves after every (controller, horizon) run, so a task that times out keeps what it finished.
 
+**Task C.** Retrain one value arm (40 rounds, about 3 h on 24 CPUs), then score its snapshots on the selection starts:
+
+```bash
+J=$(sbatch --parsable -A <account> -p <partition> --export=ALL,ARM=v2_phase hpc/train_place_v2.sbatch train)
+```
+
+```bash
+sbatch -A <account> -p <partition> --export=ALL,ARM=v2_phase --dependency=afterok:$J --array=0-3 hpc/train_place_v2.sbatch eval_array
+```
+
+```bash
+.venv/bin/python scripts/check_place_selection.py results/place_v2
+```
+
+Then run the held-out sweep, one (controller, H) cell per array task. `list` prints the cells and the `--array` range:
+
+```bash
+RLOC_COMPARE_MODE=cells RLOC_COMPARE_OUT=results/place_final RLOC_COMPARE_CKPT=results/place_v2/v2_phase/checkpoints/value_place_r40.pt bash hpc/compare_place.sbatch list
+```
+
+* Submit with `sbatch --array=0-<N-1> -A <account> -p <partition> hpc/compare_place.sbatch`, with the same variables set. Merge with `scripts/merge_place_compare.py`.
+* The arms, stages and variables are described at the top of each script.
+* `train` resumes from the last finished round when resubmitted. Resubmit a failed round by hand. Combining an `afternotok` retry job with `afterok:A?afterok:B` dependencies made Slurm cancel the evaluation array tasks that had not yet started.
+* Don't `git pull` while comparison cells are queued or running. Each cell reads the code when it starts, and the merge refuses runs whose source hashes differ.
+
 **Without `sbatch`** (e.g. in an interactive or Open OnDemand session on a compute node), run the same scripts with `bash` from the repo root:
 
 ```bash
@@ -674,7 +709,8 @@ assets/
   franka_emika_panda/  MuJoCo Menagerie Panda, unmodified (Apache-2.0)
 configs/            keydoor.yaml, panda_push.yaml, panda_drawer_place.yaml
 docs/media/         short demo videos of task A
-hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge)
+hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge;
+                    task C: train_place_v2.sbatch for the retraining arms, compare_place.sbatch for one cell per array task)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
                     run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
                     make_push_videos.py,
@@ -693,5 +729,5 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
 * Task B (open a drawer).
-* Reliable learned control for task C, independent controller comparisons, and integration with task B's ending states.
+* Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it); the value comes from one training seed; the start from task B's end states has been measured on 16 local episodes, and a 32-episode cluster run is next.
 * The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.

@@ -174,7 +174,7 @@ def plot(rows: list[dict], out: Path, dt: float, timing: bool, what: str) -> Non
 
 def plot_compute(rows: list[dict], out: Path, dt: float, what: str) -> None:
     """Success against ms per control step: at any vertical line, every controller has the same budget."""
-    fig, ax = plt.subplots(figsize=(6.4, 4.2))
+    fig, ax = plt.subplots(figsize=(5.0, 3.9))
     for name in (c for c in PLACE_CONTROLLERS if c != "scripted"):
         r = sorted((x for x in rows if x["controller"] == name and x.get("ms_per_step")), key=lambda x: x["H"])
         if not r:
@@ -184,9 +184,10 @@ def plot_compute(rows: list[dict], out: Path, dt: float, what: str) -> None:
         err = [[p_ - x["success_ci_low"] for p_, x in zip(p, r)], [x["success_ci_high"] - p_ for p_, x in zip(p, r)]]
         ax.errorbar(ms, p, yerr=err, fmt="o", ls="-" if is_value(name) else "--", color=COLORS[name], label=name,
                     capsize=2, lw=1.2, elinewidth=0.7)
-        for x, m_, p_ in zip(r, ms, p):
-            ax.annotate(str(x["H"]), (m_, p_), textcoords="offset points", xytext=(3, 4), fontsize=7,
-                        color=COLORS[name])
+        if name == "V + L2R":  # one labelled line: the others overlap it, and H rises left to right on every line
+            for x, m_, p_ in zip(r, ms, p):
+                ax.annotate(f"H={x['H']}", (m_, p_), textcoords="offset points", xytext=(4, 5), fontsize=7,
+                            color=COLORS[name])
     for x in rows:
         if x["controller"] == "scripted":
             ax.axhline(x["success_rate"], color="black", ls=":", lw=1, label="scripted (no planning)")
@@ -197,19 +198,20 @@ def plot_compute(rows: list[dict], out: Path, dt: float, what: str) -> None:
     ticks = [t for t in (1, 2, 5, 10, 20, 40, 80, 160, 320, 640) if lo <= t <= hi]
     ax.set_xticks(ticks)
     ax.set_xticklabels([str(t) for t in ticks])
-    ax.set(xlabel="ms per control step (one episode; labels: H)", ylabel="success rate", ylim=(-0.05, 1.05),
-           title=f"task C: success at equal compute ({what}, {rows[0]['episodes']} episodes)")
-    ax.legend(fontsize=7, loc="upper left")
+    ax.set(xlabel="ms per control step (one episode)\non each line H = 1, 2, 3, 5, 10, 20, 40 from left to right",
+           ylabel="success rate", ylim=(-0.05, 1.05))
+    ax.set_title(f"task C: success at equal compute\n({what}, {rows[0]['episodes']} episodes)", fontsize=10)
+    ax.legend(fontsize=7.5, loc="upper left")
     fig.tight_layout()
-    fig.savefig(out / "success_vs_compute.png", dpi=120)
+    fig.savefig(out / "success_vs_compute.png", dpi=200)
     plt.close(fig)
 
 
 def plot_stages(rows: list[dict], out: Path, horizons: list[int], what: str) -> None:
     """Where the episodes stopped, one stacked bar per controller and panel per horizon."""
     colors = [plt.cm.RdYlGn(v) for v in (0.92, 0.78, 0.66, 0.5, 0.36, 0.22, 0.06)]
-    fig, axes = plt.subplots(1, len(horizons), figsize=(5.6 * len(horizons), 3.2), squeeze=False)
-    for a, h in zip(axes[0], horizons):
+    fig, axes = plt.subplots(1, len(horizons), figsize=(1.2 + 2.6 * len(horizons), 2.9), squeeze=False)
+    for k, (a, h) in enumerate(zip(axes[0], horizons)):
         cells = [r for c in PLACE_CONTROLLERS for r in rows if r["controller"] == c and r["H"] in (h, None)]
         names = [label(r) if r["H"] is None else r["controller"] for r in cells]
         left = [0] * len(cells)
@@ -218,13 +220,14 @@ def plot_stages(rows: list[dict], out: Path, horizons: list[int], what: str) -> 
             a.barh(range(len(cells)), v, left=left, color=col, label=name, edgecolor="white", lw=0.5)
             left = [x + y for x, y in zip(left, v)]
         a.set_yticks(range(len(cells)))
-        a.set_yticklabels(names)
+        a.set_yticklabels(names if k == 0 else [])  # same controllers in every panel
         a.set_ylim(len(cells) - 0.5, -0.5)  # first controller on top
         a.set(xlabel="episodes", title=f"H = {h}", xlim=(0, max(left, default=1)))
-    axes[0][-1].legend(fontsize=7, loc="upper left", bbox_to_anchor=(1.01, 1.0))
+    handles, labels_ = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels_, fontsize=7.5, loc="lower center", ncol=4, frameon=False, bbox_to_anchor=(0.5, -0.02))
     fig.suptitle(f"task C: furthest stage reached ({what})", fontsize=10)
-    fig.tight_layout()
-    fig.savefig(out / "stages.png", dpi=120, bbox_inches="tight")
+    fig.tight_layout(rect=(0, 0.13, 1, 1))
+    fig.savefig(out / "stages.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
 
