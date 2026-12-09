@@ -560,6 +560,10 @@ The initial 40-round run took 9,040 s including evaluation (`results/place_value
      * **Result: about half** (`results/place_drawer175/`). Over the 16 cells, task C's own starts place 137 blocks, the drawer at 17.5 cm 125, and the starts after task B 115. No single cell changes significantly (smallest p = 0.11).
      * The blocks lost at 17.5 cm are lost by the controllers with V: 72 → 59 over the six V cells, against 65 → 66 over the ten cells without V. Why the value controllers do worse with a less open drawer has not been tested.
      * From 17.5 cm to after task B, 10 more blocks are lost, 6 of them by `staged shaping` at `H = 3` (11 → 5, p = 0.11).
+8. **Other training seeds** (fixed on 2026-12-09, before training). Every result above uses one value: `v2_phase` trained with `value.seed = 0`, picked from 14 candidates. To check that the recipe gives the result, and not only that one network, `v2_phase` is trained again from round 0 with `value.seed = 1` and `value.seed = 2` (`RLOC_TRAIN_SEED`). The seed changes the network's initial weights, the sampled states, the rollouts and ψ; the scripted demonstrations stay the same.
+   * **Selection,** as for the first value but without a bar: for each seed, the round among 25, 30, 35 and 40 with the most `V + L2R` successes at `H = 10` on `seed = 900` (32 episodes). Ties go to the later round. Whether that round would also pass the original bar (22/32) is reported.
+   * **Test** on the `seed = 501` starts of item 7 (128 episodes, MPPI seed 1): `V + goal only` and `V + L2R` at `H = 3, 5, 10`, paired with the cells without V already run there. Nothing is chosen on `seed = 501`, so it stays a test set.
+   * **Replication criterion:** a training seed replicates the result if `V + L2R` at `H = 5` places more blocks than `staged shaping` at `H = 3`, with exact McNemar p < 0.05 (the primary test of item 7). The comparison with `L2R` at `H = 10` is reported too. Both seeds are reported, whatever the outcome.
 
 ## Setup and reproduction
 
@@ -688,6 +692,7 @@ RLOC_COMPARE_MODE=cells RLOC_COMPARE_OUT=results/place_final RLOC_COMPARE_CKPT=r
 * Cells planned with different sample counts (`RLOC_COMPARE_ROLLOUT_BUDGET`) do not merge into one table. Pair them with other runs with `scripts/pair_place_runs.py` instead.
 * Set the variables on the same line as the command (`RLOC_COMPARE_MODE=cells ... bash hpc/compare_place.sbatch list`), not with a separate `export` that can be skipped. Without `RLOC_COMPARE_MODE=cells`, `list` is not recognised, and the script runs the comparison.
 * The arms, stages and variables are described at the top of each script.
+* `RLOC_TRAIN_SEED=<s>` in the `--export` of both the `train` and the `eval_array` job trains the arm with `value.seed = s` into `results/place_v2/<arm>_s<s>/`.
 * `train` resumes from the last finished round when resubmitted. Resubmit a failed round by hand. Combining an `afternotok` retry job with `afterok:A?afterok:B` dependencies made Slurm cancel the evaluation array tasks that had not yet started.
 * Don't `git pull` while comparison cells are queued or running. Each cell reads the code when it starts, and the merge refuses runs whose source hashes differ.
 
@@ -778,5 +783,5 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
 * Task B (open a drawer).
-* Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The value comes from one training seed. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
+* Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The results come from one training seed of the value; seeds 1 and 2 are being trained (item 8). After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
 * The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.

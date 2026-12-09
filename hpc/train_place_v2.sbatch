@@ -37,6 +37,13 @@
 #
 # Outputs: results/place_v2/<arm>/ (checkpoints, history.csv, selection_seed900_r<k>.csv),
 # results/place_v2/tilt_r35/, results/place_v2/kappa_r35/.
+#
+# RLOC_TRAIN_SEED=<s> trains ARM with value.seed = s instead of the config's 0 (network weights,
+# sampled states, rollouts, psi; the demonstrations stay the same) into results/place_v2/<arm>_s<s>/.
+# Set it for train and for eval_array.  It repeats an arm with another training seed:
+#   J=$(sbatch --parsable -A <account> -p n2c48m24 --export=ALL,ARM=v2_phase,RLOC_TRAIN_SEED=1 hpc/train_place_v2.sbatch train)
+#   sbatch -A <account> -p n2c48m24 --export=ALL,ARM=v2_phase,RLOC_TRAIN_SEED=1 --dependency=afterok:$J --array=0-3 \
+#          hpc/train_place_v2.sbatch eval_array
 set -euo pipefail
 source hpc/common.sh
 
@@ -53,6 +60,12 @@ starts=()
 [[ "$arm" == *_phase* ]] && starts=(--demo-start-frac 0.375
   --demo-start-phases approach descend close lift carry lower release retreat)
 root=${RLOC_V2_OUT:-results/place_v2}/$arm
+seed=()
+if [[ -n "${RLOC_TRAIN_SEED:-}" ]]; then
+  [[ "$RLOC_TRAIN_SEED" =~ ^[0-9]+$ ]] || { echo "RLOC_TRAIN_SEED must be a non-negative integer" >&2; exit 2; }
+  seed=(--set "seed=$RLOC_TRAIN_SEED")
+  root="${root}_s${RLOC_TRAIN_SEED}"
+fi
 ckpt="$root/checkpoints/value_place.pt"
 mkdir -p "$root/checkpoints"
 
@@ -62,7 +75,7 @@ case "$stage" in
     [[ -f "${ckpt%.pt}.resume.pt" ]] && resume=(--resume)
     "$PY" scripts/train_value_place.py \
       --ckpt "$ckpt" --out "$root" --iterations "${RLOC_ITERS:-40}" --features "$feats" \
-      ${reg[@]+"${reg[@]}"} ${starts[@]+"${starts[@]}"} ${resume[@]+"${resume[@]}"}
+      ${reg[@]+"${reg[@]}"} ${starts[@]+"${starts[@]}"} ${seed[@]+"${seed[@]}"} ${resume[@]+"${resume[@]}"}
     ;;
   eval_array)
     ROUNDS=(${RLOC_ROUNDS:-25 30 35 40})
