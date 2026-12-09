@@ -4,7 +4,7 @@
 #SBATCH --mem=16G
 #SBATCH --time=03:00:00
 #SBATCH --output=logs/%x-%j.out
-# Official held-out controller comparison for task C on seed=500 (real model).
+# Official held-out controller comparison for task C on seed=500 (real model; RLOC_COMPARE_SEED changes it).
 # Resumable: re-run with the same output directory to finish remaining runs.
 #
 # Single-node (all controllers into results/place_compare):
@@ -29,6 +29,14 @@
 #                             (scripts/make_b_handoff.py); use a separate RLOC_COMPARE_OUT
 #   RLOC_COMPARE_HANDOFF_EXIT with RLOC_COMPARE_STARTS: hold | let_go | home (default: task B lets go of the
 #                             handle and returns over the cabinet to task C's home pose)
+#   RLOC_COMPARE_SEED         start-state seed (default 500, the held-out seed)
+#   RLOC_COMPARE_EPISODES     episodes per cell (default 32)
+#   RLOC_COMPARE_DRAWER       e.g. 0.175: task C's own starts with the drawer opened that far (metres) instead
+#                             of at its 0.22 m stop
+#   RLOC_COMPARE_SAMPLES      MPPI samples per control step (default: the config's 256)
+#   RLOC_COMPARE_ROLLOUT_BUDGET  cells mode only, e.g. 1280: each cell gets budget / H samples, so every
+#                             horizon simulates the same number of planner steps per control step
+#                             (256 samples x H = 5 is 1280)
 set -euo pipefail
 source hpc/common.sh
 
@@ -57,7 +65,10 @@ if [[ "$mode" == cells ]]; then
   done
   if [[ "$stage" == list ]]; then
     for i in "${!CELL_C[@]}"; do
-      if [[ "${CELL_C[$i]}" == scripted ]]; then echo "$i: scripted"; else echo "$i: ${CELL_C[$i]} H=${CELL_H[$i]}"; fi
+      if [[ "${CELL_C[$i]}" == scripted ]]; then echo "$i: scripted"
+      elif [[ -n "${RLOC_COMPARE_ROLLOUT_BUDGET:-}" ]]; then
+        echo "$i: ${CELL_C[$i]} H=${CELL_H[$i]} samples=$(( RLOC_COMPARE_ROLLOUT_BUDGET / CELL_H[$i] ))"
+      else echo "$i: ${CELL_C[$i]} H=${CELL_H[$i]}"; fi
     done
     echo "submit with --array=0-$(( ${#CELL_C[@]} - 1 ))"
     exit 0
@@ -78,15 +89,23 @@ reg=()
 [[ -n "${RLOC_COMPARE_REG:-}" ]] && reg=(--regularizer ${RLOC_COMPARE_REG})
 [[ -n "${RLOC_COMPARE_STARTS:-}" ]] && reg+=(--starts-from "$RLOC_COMPARE_STARTS")
 [[ -n "${RLOC_COMPARE_HANDOFF_EXIT:-}" ]] && reg+=(--handoff-exit "$RLOC_COMPARE_HANDOFF_EXIT")
+[[ -n "${RLOC_COMPARE_DRAWER:-}" ]] && reg+=(--drawer-opening "$RLOC_COMPARE_DRAWER")
+if [[ -n "${RLOC_COMPARE_ROLLOUT_BUDGET:-}" ]]; then
+  if [[ "$mode" != cells || -n "${RLOC_COMPARE_SAMPLES:-}" ]]; then
+    echo "RLOC_COMPARE_ROLLOUT_BUDGET needs RLOC_COMPARE_MODE=cells and no RLOC_COMPARE_SAMPLES" >&2; exit 2
+  fi
+  reg+=(--num-samples "$(( RLOC_COMPARE_ROLLOUT_BUDGET / horizons ))")
+fi
+[[ -n "${RLOC_COMPARE_SAMPLES:-}" ]] && reg+=(--num-samples "$RLOC_COMPARE_SAMPLES")
 
 "$PY" scripts/compare_place.py \
   --ckpt "$ckpt" \
   --controllers "$controllers" \
   ${reg[@]+"${reg[@]}"} \
   --horizons "$horizons" \
-  --episodes 32 \
+  --episodes "${RLOC_COMPARE_EPISODES:-32}" \
   --max-steps 300 \
-  --seed 500 \
+  --seed "${RLOC_COMPARE_SEED:-500}" \
   --controller-seed 1 \
   --out "$out"
 

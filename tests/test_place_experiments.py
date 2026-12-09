@@ -86,3 +86,44 @@ def test_trajectory_progress_and_cost_ignore_frozen_terminal_states():
     assert [r["goal_only_cost"] for r in rows] == [10, 2, 10, 10, 10, 10, 8]
     assert [r["controller_stage_cost"] for r in rows] == list(range(7))
     assert summarize(rows)["mean_time_success"] == pytest.approx(0.16)
+
+
+def _experiment_args(tmp_path, *extra):
+    import argparse
+
+    from rloc.eval.place_experiments import add_experiment_args
+
+    parser = argparse.ArgumentParser()
+    add_experiment_args(parser, "heldout")
+    return parser.parse_args(["--episodes", "2", "--max-steps", "1", *extra])
+
+
+@pytest.mark.parametrize("extra, match", [
+    (["--drawer-opening", "0.175", "--starts-from", "data/handoff_b_scripted_seed500.json"], "task B's end states"),
+    (["--drawer-opening", "0.3"], "within"),
+    (["--num-samples", "0"], "positive"),
+])
+def test_experiment_options_are_checked_before_running(tmp_path, extra, match):
+    from rloc.eval.place_experiments import run_experiment
+
+    with pytest.raises(ValueError, match=match):
+        run_experiment(_experiment_args(tmp_path, *extra), "heldout", [], tmp_path / "sweep.csv")
+    assert not any(tmp_path.iterdir())  # rejected before anything is written
+
+
+def test_drawer_opening_keeps_the_block_starts():
+    """--drawer-opening changes only the drawer, so its episodes pair by index with the standard starts."""
+    from rloc.envs.panda_drawer_place import PandaDrawerPlace, PandaDrawerPlaceConfig
+
+    std, half = PandaDrawerPlace(n_threads=1), PandaDrawerPlace(PandaDrawerPlaceConfig(drawer_open_init=0.175),
+                                                                n_threads=1)
+    try:
+        a = std.sample_start_states(4, torch.Generator().manual_seed(500))
+        b = half.sample_start_states(4, torch.Generator().manual_seed(500))
+        box = slice(std.sl_box_pos.start, std.sl_box_quat.stop)
+        assert torch.equal(a[:, box], b[:, box])
+        assert torch.allclose(b[:, std.i_drawer], torch.full((4,), 0.175))
+        assert start_state_ids(a) != start_state_ids(b)
+    finally:
+        std.close()
+        half.close()

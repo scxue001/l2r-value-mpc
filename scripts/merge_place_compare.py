@@ -44,7 +44,7 @@ from rloc.eval.place import PLACE_CONTROLLERS
 COLORS = {"goal only": "tab:gray", "L2R": "tab:orange", "staged shaping": "tab:green",
           "V + goal only": "tab:blue", "V + L2R": "tab:purple", "scripted": "black"}
 SHARED = ("mode", "seed", "controller_seed", "episodes", "max_steps", "fidelity", "planner_fidelity", "mppi",
-          "knot_spacing", "regularizers", "value_kappa", "starts", "config_sha256")
+          "knot_spacing", "regularizers", "value_kappa", "starts", "drawer_open_init", "config_sha256")
 # Furthest stage an episode reached, best first; the counts partition the episodes of a run.
 STAGES = (("n_success", "placed"),
           ("n_in_drawer_without_success", "in drawer, not placed"),
@@ -307,7 +307,10 @@ def main() -> None:
     summaries, episodes, provenance = load_runs(args.inputs, args.allow_source_mismatch)
     timing = {}
     if args.timing:
+        samples = provenance[0]["shared"]["mppi"]["num_samples"]
         for r in csv.DictReader(args.timing.open()):
+            if r.get("num_samples") and int(r["num_samples"]) != samples:
+                continue  # timed with another sample count (time_place.py --num-samples / --rollout-budget)
             timing[(r["controller"], int(r["H"]) if r["H"] else None)] = float(r["ms_per_step"])
     rows = []
     for s in summaries:
@@ -332,6 +335,11 @@ def main() -> None:
     if starts:
         what = "starts where task B stopped" + {"hold": ", hand still on the handle", "let_go": ", after letting go",
                                                 "home": ", after B lets go and returns home"}.get(starts.get("exit"), "")
+    drawer = provenance[0]["shared"].get("drawer_open_init")
+    if drawer is not None:
+        what += f", drawer opened {100 * drawer:.1f} cm"
+    if provenance[0]["shared"].get("seed") != 500:
+        what += f", seed {provenance[0]['shared'].get('seed')}"
     plot(rows, args.out, args.dt, bool(timing), what)
     stage_h = [h for h in args.stage_h if any(r["H"] == h for r in rows)]
     if stage_h:

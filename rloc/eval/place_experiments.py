@@ -22,6 +22,7 @@ import numpy as np
 import torch
 import yaml
 
+from rloc.envs.panda_drawer_place import PandaDrawerPlaceConfig
 from rloc.eval.common import ROOT, seeded
 from rloc.eval.place import (
     PLACE_CONTROLLERS,
@@ -84,6 +85,11 @@ def add_experiment_args(parser: argparse.ArgumentParser, mode: str) -> None:
                         help="with --starts-from, what task B does before task C starts: hold (hand stays on the "
                              "handle), let_go (opens and backs off 6 cm) or home (then returns over the cabinet to "
                              "task C's home pose; the default)")
+    parser.add_argument("--num-samples", type=int, default=None,
+                        help="MPPI samples per control step for every MPC controller (default: the config's)")
+    parser.add_argument("--drawer-opening", type=float, default=None, metavar="M",
+                        help="start task C's own episodes with the drawer opened M metres instead of the config's "
+                             "drawer_open_init (0.22 m, its stop)")
 
 
 def parse_grid(args, value_only: bool = False) -> tuple[list[str], list[int]]:
@@ -376,6 +382,18 @@ def run_experiment(
     regularizers = parse_regularizers(getattr(args, "regularizer", None) or [])
     if regularizers:
         cfg["regularizers"] = regularizers
+    num_samples = getattr(args, "num_samples", None)
+    if num_samples is not None:  # recorded through manifest["mppi"]
+        if num_samples < 1:
+            raise ValueError("--num-samples must be positive")
+        cfg["mppi"]["num_samples"] = num_samples
+    drawer = getattr(args, "drawer_opening", None)
+    if drawer is not None:
+        if getattr(args, "starts_from", None) is not None:
+            raise ValueError("--drawer-opening sets task C's own starts; task B's end states keep their drawer")
+        if not 0.0 <= drawer <= PandaDrawerPlaceConfig.drawer_max:
+            raise ValueError(f"--drawer-opening must be within [0, {PandaDrawerPlaceConfig.drawer_max}] m")
+        cfg.setdefault("env", {})["drawer_open_init"] = drawer
     base_seed = cfg["eval"]["seed"]
     seed = base_seed + SEED_OFFSETS[mode] if args.seed is None else args.seed
     controller_seed = base_seed + 1 if args.controller_seed is None else args.controller_seed
@@ -413,6 +431,8 @@ def run_experiment(
         manifest["value_kappa"] = args.kappa
     if regularizers:
         manifest["regularizers"] = regularizers
+    if drawer is not None:  # only when set, as above
+        manifest["drawer_open_init"] = drawer
     handoff = None
     if getattr(args, "starts_from", None) is not None:  # only when set, as above
         handoff = json.loads(args.starts_from.read_text())

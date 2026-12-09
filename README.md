@@ -27,7 +27,7 @@ This repository contains the toy problem (key and door), task A on a simulated F
   * reward + exact value.
 * **Evaluation:** closed-loop success, stages completed, steps, cost and time per step, plus value error against the exact solution.
 * **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. Without a value, the controllers need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. With the learned value, the goal-only reward succeeds in 75% of episodes at a 0.2 s plan that runs in real time (12% without it), and in 100% at 0.4 s. Getting there took long-horizon demonstrations to seed value iteration (the short-horizon controller never pushes the block, so plain value iteration never sees pushing) and a pessimistic value ensemble (otherwise the planner steers into states where V is wrongly low). See [Task A](#task-a-push-a-block-to-a-target).
-* **Franka Panda task C** (put a block in a drawer: grasp, lift, carry, release). Without a value, no horizon works. The goal-only reward never touches the block, and L2R grasps it but places at most 4 of 32 held-out blocks at any horizon up to 139 ms per step. The instructor asked whether short-horizon MPC with the learned value beats long-horizon MPC without it at the same compute time. It does: at 22 ms per step (H = 5), V + L2R places 18 of 32 (+14/−0 against L2R at H = 10, which takes twice the time, p < 0.001). That took retraining the value with hand-orientation features and rollouts started from every phase, and a selection rule fixed in advance. Task C also starts from task B's end states, after the hand lets go of the handle and returns home over the cabinet. See [Task C](#task-c-put-the-block-in-the-drawer).
+* **Franka Panda task C** (put a block in a drawer: grasp, lift, carry, release). Without a value, no horizon works. The goal-only reward never touches the block, and L2R grasps it but places at most 4 of 32 held-out blocks at any horizon up to 139 ms per step. The instructor asked whether short-horizon MPC with the learned value beats long-horizon MPC without it at the same compute time. It does: at 22 ms per step (H = 5), V + L2R places 18 of 32 (+14/−0 against L2R at H = 10, which takes twice the time, p < 0.001). That took retraining the value with hand-orientation features and rollouts started from every phase, and a selection rule fixed in advance. Task C also starts from task B's end states, after the hand lets go of the handle and returns home over the cabinet. There V + L2R still places 11–15 of 32 blocks, against at most 2 without the value, though over all controllers somewhat fewer than from task C's own starts. See [Task C](#task-c-put-the-block-in-the-drawer).
 * **Tests:** 94 unit tests covering the reward API, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, task-C selection/diagnostics/rollout continuation/transfer/value features/staged shaping/starts from task B, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
 
 ## Toy problem
@@ -493,6 +493,18 @@ The initial 40-round run took 9,040 s including evaluation (`results/place_value
 
    * **Short horizon with V against long horizon without V, same reward** (exact McNemar test on the shared episodes): `V + L2R` at `H = 5` (22 ms) places 18/32. `L2R` without V places 0/32 at `H = 5` (19 ms; +18/−0, p < 0.001), 4/32 at `H = 10` (45 ms; +14/−0, p < 0.001) and 0/32 at `H = 40` (139 ms). `V + goal only` at `H = 10` (48 ms) places 17/32; `goal only` places 0/32 at every horizon up to 142 ms. A longer horizon does not replace the value: every controller places 0/32 at `H = 40`.
    * **Within the 40 ms control period** the best controller with V is `V + L2R` at `H = 5` (18/32) and the best without is `staged shaping` at `H = 3` (13 ms, 11/32): +9/−2, p = 0.065, not significant at 32 episodes. `horizon_sweep_budget.csv` pairs every V cell with the best cell without V that takes no longer per step.
+   * **Time over whole episodes.** The table above times the first 20 steps, while the arm moves through free space. Timed over whole 300-step episodes (`time_place.py --steps 300`, 3 repeats, the same laptop, `results/place_final/timing_latency.csv`), steps cost more, most likely because the planner's rollouts make contact once the hand reaches the block:
+
+     | controller | H | first 20 steps (ms) | whole episode, mean (ms) | p99 (ms) | steps over 40 ms |
+     |---|---:|---:|---:|---:|---:|
+     | `V + L2R` | 3 / 5 / 10 | 15 / 22 / 44 | 14 / 28 / 57 | 59 / 68 / 124 | 19% / 10% / 93% |
+     | `V + goal only` | 3 / 5 / 10 | 15 / 21 / 48 | 14 / 28 / 42 | 22 / 77 / 110 | 0% / 11% / 30% |
+     | `staged shaping` | 3 / 5 / 10 | 13 / 21 / 44 | 16 / 25 / 63 | 42 / 53 / 91 | 2% / 16% / 98% |
+     | `L2R` | 3 / 5 / 10 | 11 / 19 / 45 | 20 / 32 / 64 | 44 / 94 / 137 | 2% / 19% / 98% |
+
+     * The comparisons above do not change. The best cell without V that takes no longer on average than `V + L2R` at `H = 5` (28 ms) is still `staged shaping` at `H = 3` (16 ms, 11/32). `L2R` without V needs 64 ms at `H = 10`.
+     * "Within the 40 ms control period" holds on average only. On this laptop no controller at `H ≥ 5` finishes every step within 40 ms; `V + L2R` at `H = 5` misses 10% of them. Running it in real time would need a faster machine or fewer samples.
+     * The three repeats follow different trajectories. One of the `V + L2R` `H = 3` repeats averaged 40 ms, against 14 ms for the other two.
    * **Against r35** on the same episodes: `V + L2R` 9 → 18 (`H = 5`) and 13 → 17 (`H = 10`); `V + goal only` 4 → 12 and 10 → 17.
    * **Furthest stage reached:** `goal only` never touches the block. `L2R` grasps in 30–32 of 32 episodes but rarely lifts. Most failures with V stop between touching and grasping the block (`V + L2R`, `H = 5`: 10 of 14; `V + goal only`, `H = 10`: 14 of 15), so grasping is the next bottleneck.
    * Outputs in `results/place_final/`: `horizon_sweep.csv` (summary), `horizon_sweep.episodes.csv` (per episode), `horizon_sweep_budget.csv`, and the figures below and `horizon_sweep.png` (success and ms per step against H).
@@ -507,15 +519,31 @@ The initial 40-round run took 9,040 s including evaluation (`results/place_value
 6. **Starting where task B stops** (`scripts/make_b_handoff.py`, `compare_place.py --starts-from`):
    * Task B's scripted controller (`main` at `4f10e2f`) opened the drawer in 32/32 episodes (`seed = 500`) to 18.6–19.1 cm and ended with the fingers closed on the handle. `data/handoff_b_scripted_seed500.json` keeps those end states (arm joints, fingers, finger target, drawer opening). Both tasks share the robot and `assets/drawer.xml`. Task C places the block as in its own `seed = 500` starts, so episodes pair with its own starts.
    * Starting C right there fails (`--handoff-exit hold`, 8 episodes, r35): scripted 2/8, `staged shaping` `H = 3` 0/8, `V + L2R` `H = 10` 0/8. The drawer is not at its 22 cm stop, so it slides both ways, and the hand on its way to the block pushes it back to 0–13 cm, which hides the slot under the cabinet top. Opening the gripper and backing off 6 cm first (`let_go`) does not help (`staged shaping` 1/8). A joint-space move to home pushes the drawer from 18 to 7 cm.
-   * `--handoff-exit home` (the default) lets go, raises the palm to z = 0.68 m, above the cabinet top (0.55 m) and the open drawer's walls, moves it across to above the home pose and down, and then blends the joints to home. All 32 arms reach home (joint error < 0.007 rad) with the drawer still at 17.1–17.9 cm and the block untouched. From there task C does as well as from its own starts (16 local episodes, `v2_phase` r40):
+   * `--handoff-exit home` (the default) lets go, raises the palm to z = 0.68 m, above the cabinet top (0.55 m) and the open drawer's walls, moves it across to above the home pose and down, and then blends the joints to home. All 32 arms reach home (joint error < 0.007 rad) with the drawer still at 17.1–17.9 cm and the block untouched.
+   * **Held-out run from task B's end states** (32 episodes per cell, `seed = 500`, `v2_phase` r40, cluster, `results/place_handoff/`). Block positions and planner seeds match the held-out sweep above, so each episode pairs with the same episode from task C's own start. Blocks placed out of 32, own start → after task B:
 
-   | controller | own starts | after task B | placed only after B / only from own start |
+   | controller | H = 3 | H = 5 | H = 10 |
    |---|---:|---:|---:|
-   | `scripted` | 16/16 | 15/16 | 0 / 1 |
-   | `staged shaping`, `H = 3` | 3/16 | 3/16 | 1 / 1 |
-   | `V + L2R`, `H = 5` | 8/16 | 9/16 | 3 / 2 |
-   | `V + L2R`, `H = 10` | 6/16 | 5/16 | 3 / 4 |
-   | `V + goal only`, `H = 10` | 8/16 | 7/16 | 2 / 3 |
+   | `goal only` | 0 → 0 | 0 → 0 | 0 → 0 |
+   | `L2R` | 1 → 2 | 0 → 1 | 4 → 2 |
+   | `staged shaping` | 11 → 5 | 8 → 9 | 9 → 9 |
+   | `V + goal only` | 3 → 4 | 12 → 14 | 17 → 11 |
+   | `V + L2R` | 5 → 0 | 18 → 11 | 17 → 15 |
+   | `scripted` | 32 → 32 at any H | | |
+
+   * No cell changes significantly (exact McNemar on the paired episodes; smallest p = 0.06 for `V + L2R` at `H = 3`, then 0.11–0.15 for `staged shaping` `H = 3`, `V + L2R` `H = 5` and `V + goal only` `H = 10`). Over all 16 cells, 115 blocks are placed after task B against 137 from task C's own starts, so success tends to be somewhat lower after B. The drawer is open by 17–18 cm instead of 22 cm; whether that causes the drop has not been tested.
+   * The value still beats the same reward without it after task B: `V + L2R` places 11/32 at `H = 5` (22 ms) and 15/32 at `H = 10`. `L2R` places at most 2/32 at any of these horizons (+10/−1 against `L2R` at `H = 10`, p = 0.012; +14/−1 at equal `H = 10`, p = 0.001). `V + goal only` places 14/32 at `H = 5` against 0/32 for `goal only`. Against `staged shaping` the differences are not significant (`V + goal only` `H = 5` vs `staged shaping` `H = 5`: +11/−6, p = 0.33).
+   * Earlier local check (16 episodes, own start → after task B): scripted 16 → 15, `staged shaping` `H = 3` 3 → 3, `V + L2R` `H = 5` 8 → 9 and `H = 10` 6 → 5, `V + goal only` `H = 10` 8 → 7.
+7. **Checks fixed before running them** (written on 2026-12-09, before any of these episodes were run; results go under each):
+   * **The same planner budget per step.** In the sweep above, the controllers without V get more time per step at longer horizons. Here `L2R` and `staged shaping` at `H = 10, 20, 40` get 1280 / H samples (128, 64, 32; `compare_place.py --num-samples`). Every horizon then simulates 1280 planner steps per control step, the same as `V + L2R` at `H = 5` with 256 samples; `V + L2R` also evaluates the value on top. Same 32 episodes of `seed = 500`. Each cell is paired with `V + L2R` at `H = 5`.
+     * Wall-clock time, measured before the runs (whole episodes, `results/place_final/timing_budget.csv`): the same number of simulated steps costs more time at longer horizons, because each planner step has a fixed overhead. `L2R` takes 33, 35 and 41 ms at `H = 10, 20, 40`, and `staged shaping` 35, 40 and 63 ms, against 28 ms for `V + L2R` at `H = 5`. The controllers without V therefore get somewhat more time, not less.
+   * **A fresh held-out seed.** `seed = 501`, 128 episodes per cell, `v2_phase` r40 unchanged, MPPI seed 1, real model, 300 steps. Cells: `L2R`, `staged shaping`, `V + goal only` and `V + L2R` at `H = 3, 5, 10`. Seed 501 has not been used for training, selection or any result in this README.
+     * Primary test: `V + L2R` at `H = 5` against `staged shaping` at `H = 3`, the best cell without V inside the 40 ms period on `seed = 500`. Exact two-sided McNemar on the paired episodes, α = 0.05.
+     * Secondary tests, reported without correction: `V + L2R` at `H = 5` against `L2R` at `H = 10` (the instructor's comparison) and against `staged shaping` at `H = 5` (the same time per step).
+     * Everything else is descriptive. If the method changes after this, the next test needs another new seed.
+   * **Whether the drawer opening explains the drop after task B.** Task C's own `seed = 500` starts, but with the drawer at 17.5 cm (`compare_place.py --drawer-opening 0.175`), the middle of the 17.1–17.9 cm that task B leaves after its retreat, instead of at its 22 cm stop. Same 16 cells as the handoff run, paired by episode with both.
+     * If success at 17.5 cm drops about as much as after task B, the smaller opening explains the drop.
+     * If it stays at the level of the own starts, the cause is elsewhere in the handoff. Little else differs: the arm returns to within 0.007 rad of home.
 
 ## Setup and reproduction
 
@@ -558,11 +586,14 @@ Task C (Panda):
 .venv/bin/python scripts/time_place.py --ckpt checkpoints/value_place_v2_r40.pt --out results/place_final/timing.csv   # ms per step; keep the machine idle
 .venv/bin/python scripts/merge_place_compare.py results/place_final/cells --out results/place_final --timing results/place_final/timing.csv --stage-h 3 5 10
 .venv/bin/python scripts/compare_place.py --ckpt checkpoints/value_place_v2_r40.pt --starts-from data/handoff_b_scripted_seed500.json --controllers "scripted,V + L2R" --horizons 5,10 --seed 500 --out results/place_handoff
+.venv/bin/python scripts/time_place.py --controllers "L2R,staged shaping" --horizons 10,20,40 --rollout-budget 1280 --steps 300 --out results/place_final/timing_budget.csv   # 1280 / H samples per cell
+.venv/bin/python scripts/pair_place_runs.py results/place_final/cells results/place_handoff/cells   # two runs, cell by cell, paired by episode
+.venv/bin/python scripts/pair_place_runs.py results/place_final/cells results/place_budget/cells --cell "V + L2R@5"   # one cell against every cell of another run
 ```
 
 * Task C settings live in `configs/panda_drawer_place.yaml`. `train_value_place.py --set key=value ...` overrides `value.*` settings for quick runs.
 * The selected value is `results/place_v2/v2_phase/checkpoints/value_place_r40.pt` on the cluster (copied locally to `checkpoints/value_place_v2_r40.pt`; checkpoints are not tracked by git).
-* The held-out sweep runs one cell per array task: `RLOC_COMPARE_MODE=cells RLOC_COMPARE_OUT=results/place_final RLOC_COMPARE_CKPT=<value> bash hpc/compare_place.sbatch list` prints the cells and the `--array` range for `sbatch`. `RLOC_COMPARE_CONTROLLERS` and `RLOC_COMPARE_HORIZONS` restrict the grid; `RLOC_COMPARE_STARTS=data/handoff_b_scripted_seed500.json` (with a separate `RLOC_COMPARE_OUT`) starts from task B's end states, and `RLOC_COMPARE_HANDOFF_EXIT` picks `hold`, `let_go` or `home`.
+* The held-out sweep runs one cell per array task: `RLOC_COMPARE_MODE=cells RLOC_COMPARE_OUT=results/place_final RLOC_COMPARE_CKPT=<value> bash hpc/compare_place.sbatch list` prints the cells and the `--array` range for `sbatch`. `RLOC_COMPARE_CONTROLLERS` and `RLOC_COMPARE_HORIZONS` restrict the grid; `RLOC_COMPARE_STARTS=data/handoff_b_scripted_seed500.json` (with a separate `RLOC_COMPARE_OUT`) starts from task B's end states, and `RLOC_COMPARE_HANDOFF_EXIT` picks `hold`, `let_go` or `home`. `RLOC_COMPARE_SEED`, `RLOC_COMPARE_EPISODES`, `RLOC_COMPARE_DRAWER` (drawer opening of task C's own starts, metres), `RLOC_COMPARE_SAMPLES` and `RLOC_COMPARE_ROLLOUT_BUDGET` (each cell gets budget / H samples) are described at the top of `hpc/compare_place.sbatch`; each such run needs its own `RLOC_COMPARE_OUT`.
 * `data/handoff_b_scripted_seed500.json` was made by running task B's `scripts/run_open.py --controller scripted --episodes 32 --seed 500 --trace` from an export of `main`, then `scripts/make_b_handoff.py`; the script's docstring has the commands.
 * Task A settings live in `configs/panda_push.yaml`. The "V + …" controllers in `compare_push.py` need the checkpoint `checkpoints/value_push.pt` from `train_value_push.py`.
 * `compare_push.py --merge DIR...` combines runs made separately (e.g. baselines now, value controllers later) into one table and figure set. The results above come from `--controllers "goal only,L2R,push-point" --out results/push_compare/parts/baselines` and `--controllers "V + goal only,V + L2R" --ckpt checkpoints/value_push_ens_r20.pt --out results/push_compare/parts/value_ens_r20`, merged into `results/push_compare`.
@@ -638,6 +669,8 @@ RLOC_COMPARE_MODE=cells RLOC_COMPARE_OUT=results/place_final RLOC_COMPARE_CKPT=r
 ```
 
 * Submit with `sbatch --array=0-<N-1> -A <account> -p <partition> hpc/compare_place.sbatch`, with the same variables set. Merge with `scripts/merge_place_compare.py`.
+* Cells planned with different sample counts (`RLOC_COMPARE_ROLLOUT_BUDGET`) do not merge into one table. Pair them with other runs with `scripts/pair_place_runs.py` instead.
+* Set the variables on the same line as the command (`RLOC_COMPARE_MODE=cells ... bash hpc/compare_place.sbatch list`), not with a separate `export` that can be skipped. Without `RLOC_COMPARE_MODE=cells`, `list` is not recognised, and the script runs the comparison.
 * The arms, stages and variables are described at the top of each script.
 * `train` resumes from the last finished round when resubmitted. Resubmit a failed round by hand. Combining an `afternotok` retry job with `afterok:A?afterok:B` dependencies made Slurm cancel the evaluation array tasks that had not yet started.
 * Don't `git pull` while comparison cells are queued or running. Each cell reads the code when it starts, and the merge refuses runs whose source hashes differ.
@@ -716,7 +749,7 @@ scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compa
                     make_push_videos.py,
                     task C: run_place.py, collect_place_demos.py, train_value_place.py, eval_place_snapshots.py,
                     check_place_selection.py, compare_place.py, time_place.py, merge_place_compare.py,
-                    diagnose_place_value.py, ablate_place_rollouts.py, make_b_handoff.py
+                    pair_place_runs.py, diagnose_place_value.py, ablate_place_rollouts.py, make_b_handoff.py
 data/               handoff_b_scripted_seed500.json: task B's end states, the starts of task C after task B
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
@@ -729,5 +762,5 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
 * Task B (open a drawer).
-* Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it); the value comes from one training seed; the start from task B's end states has been measured on 16 local episodes, and a 32-episode cluster run is next.
+* Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it). The value comes from one training seed. After task B, success tends to be lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). The cause, possibly the smaller drawer opening, is untested. The cluster run with the hand still on the handle (`--handoff-exit hold`) is in progress. The three checks of item 7 (the same planner budget, `seed = 501`, the drawer at 17.5 cm) are fixed but not run yet.
 * The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.
