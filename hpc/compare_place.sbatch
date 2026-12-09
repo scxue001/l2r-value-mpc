@@ -25,6 +25,10 @@
 #   RLOC_COMPARE_HORIZONS     comma-separated horizons (default 5,10; cells mode: 1,2,3,5,10,20,40)
 #   RLOC_COMPARE_REG          e.g. "hand_tilt=2": fixed planner regularizer for every MPC controller, as
 #                             used to train a *_tilt arm of hpc/train_place_v2.sbatch (baselines get it too)
+#   RLOC_COMPARE_STARTS       e.g. data/handoff_b_scripted_seed500.json: start where task B stopped
+#                             (scripts/make_b_handoff.py); use a separate RLOC_COMPARE_OUT
+#   RLOC_COMPARE_HANDOFF_EXIT with RLOC_COMPARE_STARTS: hold | let_go | home (default: task B lets go of the
+#                             handle and returns over the cabinet to task C's home pose)
 set -euo pipefail
 source hpc/common.sh
 
@@ -72,6 +76,8 @@ fi
 
 reg=()
 [[ -n "${RLOC_COMPARE_REG:-}" ]] && reg=(--regularizer ${RLOC_COMPARE_REG})
+[[ -n "${RLOC_COMPARE_STARTS:-}" ]] && reg+=(--starts-from "$RLOC_COMPARE_STARTS")
+[[ -n "${RLOC_COMPARE_HANDOFF_EXIT:-}" ]] && reg+=(--handoff-exit "$RLOC_COMPARE_HANDOFF_EXIT")
 
 "$PY" scripts/compare_place.py \
   --ckpt "$ckpt" \

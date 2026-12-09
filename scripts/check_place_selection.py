@@ -25,17 +25,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from merge_place_compare import wilson
+from merge_place_compare import mcnemar_p, wilson
 
 CONTROLLERS = ("V + L2R", "V + goal only")
-
-
-def mcnemar_p(won: int, lost: int) -> float:
-    """Exact two-sided McNemar test on the discordant pairs."""
-    n = won + lost
-    if n == 0:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(won, lost) + 1)) / 2**n)
 
 
 def load(path: Path, horizon: int, round_: int | None = None) -> dict:

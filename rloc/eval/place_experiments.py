@@ -40,6 +40,13 @@ TRAINING_EVAL_SEED_OFFSET = 100
 SUSTAINED_CONTACT_STEPS = 3
 ABOVE_SLOT_RADIUS_M = 0.06
 ABOVE_SLOT_HEIGHT_M = 0.03
+_LET_GO = {"release_steps": 10, "back_off_m": 0.06, "back_off_steps": 10}
+HANDOFF_EXITS = {  # --handoff-exit: what task B does after its last step, before task C starts
+    "hold": {},  # nothing: the hand is still closed on the handle
+    "let_go": _LET_GO,  # open the gripper and back the hand 6 cm out of the handle
+    "home": {**_LET_GO, "retreat": {"z_safe": 0.68, "step": 0.015, "max_steps": 150, "blend_steps": 25,
+                                    "settle_steps": 10}},  # then over the cabinet back to task C's home pose
+}
 PROGRESS = (
     "success",
     "in_drawer_without_success",
@@ -71,6 +78,12 @@ def add_experiment_args(parser: argparse.ArgumentParser, mode: str) -> None:
                         help="fixed planner regularizers for every MPC controller, e.g. hand_tilt=5")
     parser.add_argument("--kappa", type=float, default=None,
                         help="override the value ensemble's pessimism kappa (V = mean + kappa * std) at evaluation")
+    parser.add_argument("--starts-from", type=Path, default=None,
+                        help="start from task B's end states (JSON from scripts/make_b_handoff.py) instead of home")
+    parser.add_argument("--handoff-exit", choices=list(HANDOFF_EXITS), default=None,
+                        help="with --starts-from, what task B does before task C starts: hold (hand stays on the "
+                             "handle), let_go (opens and backs off 6 cm) or home (then returns over the cabinet to "
+                             "task C's home pose; the default)")
 
 
 def parse_grid(args, value_only: bool = False) -> tuple[list[str], list[int]]:
@@ -97,6 +110,113 @@ def file_hash(path: Path) -> str:
 def start_state_ids(x0: torch.Tensor) -> list[str]:
     """Identify paired rows by sampled index and a hash of the exact initial state."""
     return [f"{i:04d}-{hashlib.sha256(x.numpy().tobytes()).hexdigest()[:16]}" for i, x in enumerate(x0)]
+
+
+@torch.no_grad()
+def back_off(env, x: torch.Tensor, distance: float, steps: int) -> torch.Tensor:
+    """Move the palm ``distance`` [m] back along the hand's z axis (out of a grasp) in ``steps`` control
+    steps, keeping the hand orientation, with the gripper commanded open (damped least squares)."""
+    m, d = env.model, env._d
+    hand = m.body("hand").id
+    jacp, jacr = np.zeros((3, m.nv)), np.zeros((3, m.nv))
+    na = env.nu - 1
+    for _ in range(steps):
+        u = torch.zeros(len(x), env.nu)
+        u[:, -1] = 1.0
+        for i in range(len(x)):
+            d.qpos[:na] = x[i, env.sl_qref].double().numpy()
+            mujoco.mj_kinematics(m, d)
+            mujoco.mj_comPos(m, d)
+            z = d.xmat[hand].reshape(3, 3)[:, 2]
+            mujoco.mj_jac(m, d, jacp, jacr, d.xpos[hand], hand)
+            J = np.vstack([jacp[:, :na], jacr[:, :na]])
+            v = np.concatenate([-z * distance / (steps * env.dt), np.zeros(3)])
+            u[i, :na] = torch.from_numpy(J.T @ np.linalg.solve(J @ J.T + 1e-4 * np.eye(6), v))
+        over = (u[:, :na].abs().amax(1) / env.cfg.u_max).clamp(min=1.0)
+        u[:, :na] /= over[:, None]
+        x = env.step(x, u)
+    return x
+
+
+def _palm_at(env, q: np.ndarray) -> np.ndarray:
+    m, d = env.model, env._d
+    d.qpos[:env.nu - 1] = q
+    mujoco.mj_kinematics(m, d)
+    hand = m.body("hand").id
+    return d.xpos[hand] + env.cfg.palm_offset * d.xmat[hand].reshape(3, 3)[:, 2]
+
+
+@torch.no_grad()
+def retreat_home(env, x: torch.Tensor, z_safe: float, step: float, max_steps: int, blend_steps: int,
+                 settle_steps: int) -> torch.Tensor:
+    """Bring a hand that has let go of the handle back to task C's home pose without touching the drawer.
+
+    The open drawer's walls and the cabinet top reach z = 0.55 m in front of the cabinet, so the palm goes
+    straight up to ``z_safe``, level to above the home palm, and down onto it (Cartesian steps of at most
+    ``step`` [m], IK with the hand pointing down, as the scripted task C controller), then the joints blend
+    to home and settle; the gripper stays open."""
+    na = env.nu - 1
+    home = _palm_at(env, env.q_home.double().numpy())
+    phase = np.zeros(len(x), dtype=int)  # 0 up, 1 across, 2 down, 3 there
+    for _ in range(max_steps):
+        p = x[:, env.sl_palm].double().numpy()
+        phase[(phase == 0) & (p[:, 2] > z_safe - 0.01)] = 1
+        phase[(phase == 1) & (np.linalg.norm(p[:, :2] - home[:2], axis=1) < 0.01)] = 2
+        phase[(phase == 2) & (np.linalg.norm(p - home, axis=1) < 0.01)] = 3
+        if (phase == 3).all():
+            break
+        u = torch.zeros(len(x), env.nu)
+        u[:, -1] = 1.0
+        for i in np.flatnonzero(phase < 3):
+            want = (np.array([p[i, 0], p[i, 1], z_safe]) if phase[i] == 0
+                    else np.array([home[0], home[1], z_safe]) if phase[i] == 1 else home)
+            delta = want - p[i]
+            if np.linalg.norm(delta) > step:
+                delta *= step / np.linalg.norm(delta)
+            q_ref = x[i, env.sl_qref]
+            q = env.ik(_palm_at(env, q_ref.double().numpy()) + delta, q_ref, iters=50)
+            ua = (q - q_ref) / env.dt
+            u[i, :na] = ua / max(1.0, float(ua.abs().max()) / env.cfg.u_max)
+        x = env.step(x, u)
+    for _ in range(blend_steps):
+        u = torch.zeros(len(x), env.nu)
+        u[:, -1] = 1.0
+        ua = (env.q_home - x[:, env.sl_qref]) / env.dt
+        u[:, :na] = ua / (ua.abs().amax(1, keepdim=True) / env.cfg.u_max).clamp(min=1.0)
+        x = env.step(x, u)
+    for _ in range(settle_steps):
+        x = env.step(x, torch.zeros(len(x), env.nu))
+    return x
+
+
+def handoff_starts(env, handoff: dict, n: int, generator: torch.Generator, settle_steps: int = 10,
+                   release_steps: int = 0, back_off_m: float = 0.0, back_off_steps: int = 10,
+                   retreat: dict | None = None) -> torch.Tensor:
+    """Task-C starts where task B stopped: B's final arm pose, fingers, finger target and drawer opening
+    (``scripts/make_b_handoff.py``), with the block placed as in the standard starts of the same seed,
+    then settled like them (u = 0).  ``release_steps`` > 0 then opens the gripper that long with the arm
+    held still, ``back_off_m`` > 0 backs the hand out of the grasp along its approach axis (B lets go of
+    the handle), and ``retreat`` (``retreat_home`` arguments) then takes the arm back to C's home pose."""
+    if n > len(handoff["q_arm"]):
+        raise ValueError(f"{n} episodes requested, the handoff file has {len(handoff['q_arm'])} task B end states")
+    block = env.sample_start_states(n, generator)[:, env.sl_box_pos.start: env.sl_box_quat.stop]
+
+    def col(key: str) -> torch.Tensor:
+        return torch.tensor(handoff[key][:n], dtype=torch.float32)
+
+    x = env.from_qpos(col("q_arm"), col("fingers"), col("drawer"), block)
+    x[:, env.i_gref] = col("g_ref")
+    for _ in range(settle_steps):
+        x = env.step(x, torch.zeros(n, env.nu))
+    u = torch.zeros(n, env.nu)
+    u[:, -1] = 1.0  # gripper command: open
+    for _ in range(release_steps):
+        x = env.step(x, u)
+    if back_off_m > 0:
+        x = back_off(env, x, back_off_m, back_off_steps)
+    if retreat:
+        x = retreat_home(env, x, **retreat)
+    return x
 
 
 def source_hashes() -> dict[str, str]:
@@ -293,6 +413,14 @@ def run_experiment(
         manifest["value_kappa"] = args.kappa
     if regularizers:
         manifest["regularizers"] = regularizers
+    handoff = None
+    if getattr(args, "starts_from", None) is not None:  # only when set, as above
+        handoff = json.loads(args.starts_from.read_text())
+        exit_ = args.handoff_exit or "home"
+        manifest["starts"] = {"file": args.starts_from.name, "sha256": file_hash(args.starts_from),
+                              "source": handoff["source"], "exit": exit_, "exit_params": HANDOFF_EXITS[exit_]}
+    elif getattr(args, "handoff_exit", None):
+        raise ValueError("--handoff-exit needs --starts-from")
     out.parent.mkdir(parents=True, exist_ok=True)
     path = out.with_suffix(".manifest.json")
     episodes_out = out.with_suffix(".episodes.csv")
@@ -310,7 +438,9 @@ def run_experiment(
             plan, real, reward = make_place_envs(cfg, n_threads=threads)
             try:
                 env = real if args.fidelity == "real" else plan
-                x0 = env.sample_start_states(args.episodes, seeded(seed))
+                x0 = (env.sample_start_states(args.episodes, seeded(seed)) if handoff is None
+                      else handoff_starts(env, handoff, args.episodes, seeded(seed),
+                                          **manifest["starts"]["exit_params"]))
                 ids = start_state_ids(x0)
                 if any([row["episode_id"] for row in run["episodes"]] != ids for run in results.values()):
                     raise ValueError(f"sampled start states differ from completed runs in {path}; use a new --out")

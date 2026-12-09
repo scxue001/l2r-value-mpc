@@ -382,3 +382,38 @@ def test_staged_shaping_stages(env, x0):
     reward = PandaDrawerPlace.default_reward()
     psi = PandaDrawerPlace.make_psi(reward, cfg["reward"]["goal_only"], n=3)
     assert make_place_controller(cfg, env, reward, "staged shaping", 2).act(x0, psi).shape == (3, env.nu)
+
+
+def test_handoff_starts_from_task_b(env):
+    """Task C starts where task B stopped (data/handoff_b_scripted_seed500.json): B's arm on the handle and the
+    drawer as B left it, the block as in the standard starts.  Letting go opens the hand off the handle;
+    going home brings the arm back to C's home pose without pushing the drawer shut."""
+    import json
+    from pathlib import Path
+
+    from rloc.eval.place_experiments import HANDOFF_EXITS, handoff_starts
+
+    data = json.loads((Path(__file__).resolve().parents[1] / "data/handoff_b_scripted_seed500.json").read_text())
+    n = 2
+    std = env.sample_start_states(n, torch.Generator().manual_seed(5))
+    opened = torch.tensor(data["drawer"][:n])
+
+    def starts(exit_):
+        return handoff_starts(env, data, n, torch.Generator().manual_seed(5), **HANDOFF_EXITS[exit_])
+
+    x = starts("hold")
+    assert torch.allclose(x[:, env.sl_box_pos], std[:, env.sl_box_pos], atol=1e-3)
+    assert torch.allclose(x[:, env.i_drawer], opened, atol=0.01)
+    assert (x[:, env.sl_palm] - x[:, env.sl_handle]).norm(dim=-1).max() < 0.03  # still holding the handle
+    assert (x[:, env.i_gref] < 0.3 * GRIP_MAX).all()
+    y = starts("let_go")
+    assert (y[:, env.i_fingers] > 0.5 * GRIP_MAX).all()
+    assert (y[:, env.sl_palm] - y[:, env.sl_handle]).norm(dim=-1).min() > 0.04
+    assert (y[:, env.i_drawer] > opened - 0.03).all()  # letting go does not push the drawer shut
+    z = starts("home")
+    assert (z[:, :7] - env.q_home).abs().max() < 0.02
+    assert (z[:, env.sl_palm] - std[:, env.sl_palm]).norm(dim=-1).max() < 0.01
+    assert (z[:, env.i_drawer] > opened - 0.03).all()  # nor does the way home
+    assert torch.allclose(z[:, env.sl_box_pos], std[:, env.sl_box_pos], atol=1e-3)
+    with pytest.raises(ValueError):
+        handoff_starts(env, data, len(data["q_arm"]) + 1, torch.Generator().manual_seed(5))
