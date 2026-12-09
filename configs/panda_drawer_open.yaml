@@ -1,0 +1,120 @@
+# Task B: the Franka Panda opens a drawer by its handle.
+# Defaults of the environment are in rloc/envs/panda_drawer_open.py
+# (PandaDrawerOpenConfig); keys here override them.
+#
+# Scripts: run_open.py (one controller), collect_open_demos.py (scripted
+# demonstrations), train_value_open.py (fitted value iteration).
+env:
+  dt: 0.04               # control period [s]
+  u_max: 1.0             # joint-target velocity bound [rad/s]
+  grip_speed: 0.1        # finger opening rate at |grip| = 1 [m/s]
+  grip_kp: 1000.0        # finger servo stiffness, as task C
+  target_open: 0.15      # success: drawer open at least this far [m] (travel 0.22 m)
+  t_hold: 0.5
+  require_grasp: false   # success = drawer open >= target_open for t_hold (proposal); true also needs the handle held (env.held)
+  start_joint_std: 0.02  # joint noise of the start pose around home [rad]
+
+# Reward weights (psi).  Terms not listed are disabled (weight 0).
+#   goal_only  "open the drawer"                          -> drawer_opening
+#   l2r        what an L2R template would add              -> + palm_to_handle
+# The gripper term is off: one fixed gripper target cannot say "open, then
+# close on the handle", which is the multi-stage part of this task.
+# table_contact / cabinet_contact / effort are fixed regularisers.
+reward:
+  goal_only: {drawer_opening: 5.0, table_contact: 5.0, cabinet_contact: 5.0, effort: 0.01}
+  l2r:       {drawer_opening: 5.0, palm_to_handle: 5.0, table_contact: 5.0, cabinet_contact: 5.0, effort: 0.01}
+
+# Targets of the 1-D terms, as fractions: drawer 1.0 = fully open (0.22 m), gripper 0 = closed.
+reward_targets:
+  drawer: 1.0
+  gripper: 0.0
+
+# Hand-written stage logic for the "staged shaping" controller (rloc/eval/drawer.py,
+# staged_shaping), added to the goal-only reward in the planner only.
+shaping:
+  reach_weight: 5.0      # ||palm - handle|| until the hand holds the handle
+  close_weight: 5.0      # finger opening once the palm is within close_dist
+  close_dist: 0.03       # [m]
+
+mppi:                    # as tasks A and C
+  num_samples: 256
+  num_iters: 1
+  noise_sigma: 0.5
+  temperature: 0.02
+  update: best
+
+eval:
+  seed: 0
+  num_episodes: 16
+  max_steps: 250         # 10 s; the scripted controller needs about 5 s
+
+# Controller comparison and horizon sweep (scripts/compare_open.py).
+compare:
+  horizons: [1, 2, 3, 5, 10, 20, 40]
+  knot_spacing: 5        # horizons above 5 use one spline knot every 5 steps
+  num_episodes: 16
+  max_steps: 250
+  timing_steps: 20
+  value_ckpt: checkpoints/value_open.pt
+
+# Hand-written grasp-and-pull controller (ScriptedOpenConfig in rloc/eval/drawer.py);
+# keys here override its defaults.
+scripted: {}
+
+# Demonstrations for value iteration (scripts/collect_open_demos.py), on the
+# planner model, from the scripted controller.
+demos:
+  path: checkpoints/open_demos.pt
+  controller: scripted
+  episodes: 128
+  chunk: 32
+  max_steps: 250
+  seed: 7
+
+# Fitted value iteration (scripts/train_value_open.py).  Same recipe as tasks A and C.
+value:
+  hidden: [256, 256, 256]
+  out_dim: 64
+  min_std: 0.1
+  ensemble_members: 5
+  ensemble_kappa: 1.0
+  iterations: 40
+  states_per_iter: 2048
+  rollout_frac: 0.5
+  rollout_buffer: 40000
+  return_states: 1024
+  return_weight: 0.5
+  rollout_starts: 64
+  rollout_steps: 50
+  rollout_horizon: 5
+  target_horizon: 10
+  target_knots: 4
+  target_samples: 128
+  target_iters: 2
+  target_chunk: 128
+  noise_sigma: 0.5
+  train_steps: 1000
+  batch_size: 512
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  anchor_weight: 1.0
+  anchor_states: 256
+  anchor_pool: 2048
+  seed: 0
+  # psi distribution: drawer_opening weight and target uniform; palm_to_handle 0 with
+  # probability palm_zero_prob, else uniform; regularisers as goal_only.
+  drawer_weight_range: [3.0, 8.0]
+  drawer_target_range: [0.5, 1.0]
+  palm_weight_range: [2.0, 8.0]
+  palm_zero_prob: 0.5
+  # Demonstrations: the short-horizon MPC never grasps the handle on its own.
+  demo_frac: 0.4
+  demo_return_weight: 0.5
+  demo_anchor_frac: 0.5
+  pretrain_steps: 3000
+  pretrain_samples: 20000
+  eval_every: 5
+  eval_episodes: 8
+  eval_steps: 200
+  eval_horizon: 5
+  heldout_states: 1024
