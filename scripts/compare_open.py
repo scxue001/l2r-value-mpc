@@ -14,13 +14,20 @@ jobs see the same episodes.  Besides success, every row reports how much of
 the drawer's travel happened while the hand held the handle
 (grasped_travel_frac): a drawer hooked or pushed open scores low there.
 
-Outputs (--out, default results/open_compare/): horizon_sweep.csv, runs.pt
-(rows, used by --merge), horizon_sweep.png
+--seed replaces the config's eval.seed: it draws a new set of start states
+(generator seed + 500) and sets the MPPI seed of every controller (seed + 1).
+Runs with the same --seed, --episodes and model see the same episodes, so they
+pair episode by episode (scripts/pair_open_runs.py).
+
+Outputs (--out, default results/open_compare/): horizon_sweep.csv (one row per
+controller and H), episodes.csv (one row per episode: success, handle held,
+drawer opened), runs.pt (rows and episodes, used by --merge), horizon_sweep.png
 
 Usage:
   python scripts/compare_open.py [--horizons 1,3,5] [--controllers "goal only,V + goal only"]
   python scripts/compare_open.py --controllers "goal only,L2R,staged shaping" --out results/open_compare/parts/baselines
   python scripts/compare_open.py --merge results/open_compare/parts/* --out results/open_compare
+  python scripts/compare_open.py --seed 1 --episodes 64 --horizons 3,5,10 --ckpt results/open_value_s1/checkpoints/value_open_r40.pt
 """
 
 from __future__ import annotations
@@ -52,8 +59,9 @@ COLORS = {"goal only": "tab:gray", "L2R": "tab:orange", "staged shaping": "tab:g
 
 
 def write_csv(rows: list[dict], path: Path) -> None:
+    keys = list(dict.fromkeys(k for r in rows for k in r))  # rows of older runs may lack later columns
     with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, list(rows[0]))
+        w = csv.DictWriter(f, keys)
         w.writeheader()
         w.writerows(rows)
 
@@ -83,20 +91,36 @@ def plot(rows: list[dict], out: Path, dt: float) -> None:
     plt.close(fig)
 
 
+def episode_rows(st, name: str, H: int, seed: int, ckpt: str) -> list[dict]:
+    """One row per episode of a run, for paired comparisons across controllers and value seeds."""
+    return [{"controller": name, "H": H, "seed": seed, "episode": i, "success": int(st.success[i]),
+             "grasped": int(st.grasped[i]), "opened": int(st.opened[i]),
+             "final_open_cm": round(100 * st.final_open[i].item(), 2), "ckpt": ckpt}
+            for i in range(len(st.success))]
+
+
+def save_runs(rows: list[dict], episodes: list[dict], out: Path) -> None:
+    write_csv(rows, out / "horizon_sweep.csv")
+    if episodes:
+        write_csv(episodes, out / "episodes.csv")
+    atomic_save({"rows": rows, "episodes": episodes}, out / "runs.pt")
+
+
 def merge(dirs: list[str], out: Path, dt: float) -> None:
-    rows = []
+    rows, episodes = [], []
     for d in dirs:
         f = Path(d) / "runs.pt"
         if not f.exists():
             print(f"skipping {d}: no runs.pt")
             continue
-        rows += torch.load(f, weights_only=False)["rows"]
+        run = torch.load(f, weights_only=False)
+        rows += run["rows"]
+        episodes += run.get("episodes", [])  # runs.pt written before episodes.csv existed has none
     if not rows:
         sys.exit("nothing to merge")
-    write_csv(rows, out / "horizon_sweep.csv")
-    atomic_save({"rows": rows}, out / "runs.pt")
+    save_runs(rows, episodes, out)
     plot(rows, out, dt)
-    print(f"merged {len(rows)} rows from {len(dirs)} dirs into {out}")
+    print(f"merged {len(rows)} rows ({len(episodes)} episodes) from {len(dirs)} dirs into {out}")
 
 
 def main():
@@ -109,6 +133,8 @@ def main():
     ap.add_argument("--horizons", default=None, help="comma-separated, overrides compare.horizons")
     ap.add_argument("--controllers", default=",".join(CONTROLLERS), help="comma-separated subset")
     ap.add_argument("--episodes", type=int, default=None)
+    ap.add_argument("--seed", type=int, default=None,
+                    help="overrides eval.seed: new start states and MPPI seed (same --seed = paired episodes)")
     ap.add_argument("--threads", type=int, default=None, help="CPU threads (default: the job's allocation)")
     ap.add_argument("--merge", nargs="+", default=None, metavar="DIR",
                     help="combine the runs.pt of earlier (partial) runs into --out and plot; runs nothing")
@@ -129,6 +155,9 @@ def main():
     n_ep = args.episodes or cc["num_episodes"]
     if args.require_grasp is not None:
         cfg.setdefault("env", {})["require_grasp"] = args.require_grasp
+    if args.seed is not None:
+        cfg["eval"]["seed"] = args.seed
+    seed = cfg["eval"]["seed"]
     plan, real, reward = make_open_envs(cfg, n_threads=threads)
 
     net = None
@@ -139,8 +168,8 @@ def main():
             sys.exit(f"{ckpt} not found: train it with  python scripts/train_value_open.py")
         net = load_open_value(ckpt, plan, reward)
 
-    x0 = real.sample_start_states(n_ep, seeded(cfg["eval"]["seed"] + 500))
-    rows = []
+    x0 = real.sample_start_states(n_ep, seeded(seed + 500))
+    rows, episodes = [], []
     for H in horizons:
         for name in names:
             t0 = time.perf_counter()
@@ -152,15 +181,16 @@ def main():
             st = run_open_episodes(real, reward, controller(), x0, psi, cc["max_steps"])
             ms = 1e3 * time_per_step(controller(), real, x0, psi, cc["timing_steps"])
             s = st.summary(real.dt)
+            ckpt_name = str(args.ckpt or cc["value_ckpt"]) if name.startswith("V") else ""
             rows.append({"controller": name, "H": H, **s, "ms_per_step": ms, "threads": threads,
-                         "ckpt": str(args.ckpt or cc["value_ckpt"]) if name.startswith("V") else ""})
+                         "ckpt": ckpt_name, "seed": seed, "episodes": n_ep})
+            episodes += episode_rows(st, name, H, seed, ckpt_name)
             print(f"H={H:3d} {name:15s} success {s['success_rate']:.2f}  held {s['grasped_rate']:.2f}  "
                   f"opened {s['opened_rate']:.2f}  held travel {s['grasped_travel_frac']:.2f}  "
                   f"open {s['median_final_open_cm']:4.1f} cm  {ms:6.1f} ms/step  ({time.perf_counter() - t0:.0f}s)",
                   flush=True)
             # written after every run, so a job that hits its time limit keeps what it finished
-            write_csv(rows, out / "horizon_sweep.csv")
-            atomic_save({"rows": rows}, out / "runs.pt")
+            save_runs(rows, episodes, out)
 
     plot(rows, out, real.dt)
     plan.close()
