@@ -617,7 +617,7 @@ The initial 40-round run took 9,040 s including evaluation (`results/place_value
        | seed 1, round 35 | 0 / 40 / 64 | 3 / 38 / 85 |
        | seed 2, round 40 | 7 / 40 / 64 | 14 / 53 / 85 |
 
-       Without V: `L2R` places 2 / 3 / 7 and `staged shaping` 39 / 43 / 25.
+       Without V: `L2R` places 2 / 3 / 7 and `staged shaping` 39 / 43 / 25. Seeds 1 and 2 have the same totals in three cells, but not the same episodes (each differs from seed 0 by different counts). Every manifest of `place_seed501_s1` records the seed-1 checkpoint and every manifest of `place_seed501_s2` the seed-2 checkpoint, with different SHA-256 hashes.
      * At `H = 5`, seed 1 places fewer blocks than seed 0 (+23/−46, p = 0.008); seed 2 does not differ from seed 0 (+25/−33, p = 0.36).
      * Not fixed in advance: at `H = 10` both new values place 85/128 with `V + L2R`, more than seed 0 (+46/−17 and +44/−15, p < 0.001) and more than any cell without V (the best is `staged shaping` at `H = 5`, 43/128). Both were selected at `H = 10`. On the laptop `V + L2R` at `H = 10` takes 57 ms per step on average, longer than the 40 ms period.
      * **Reading.** The value's gain over `L2R` alone holds for all three training seeds at `H = 5` and `H = 10`. Its significant gain over the hand-written staged reward at `H = 5`, inside the control period, holds for seed 0 only: seed 2 points the same way without reaching p < 0.05, and seed 1 ties. With the new seeds the value helps most at `H = 10`, the horizon used for selection, which is slower than real time on this laptop.
