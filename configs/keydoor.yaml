@@ -105,6 +105,6 @@ l2r:                     # L2R-style reward on the toy (scripts/train_value_l2r.
   seeds: [0, 1, 2]       # one value per seed; the comparison reports each
   ckpt: checkpoints/value_keydoor_l2r_seed{seed}.pt
   test_set: unseen_goals
-  num_episodes: 100      # 10 per test goal; the first 50 starts are the ones of compare
+  num_episodes: 100      # 10 per test goal; --episodes 50 gives exactly the episodes of compare (section 4)
   horizons: [1, 2, 3, 5, 10, 15, 20, 30, 40, 60]
   knot_spacing: 5        # horizons > 10 use one knot every 5 steps

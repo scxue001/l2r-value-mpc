@@ -26,7 +26,7 @@ This repository contains the toy problem (key and door), task A on a simulated F
   * reward + learned value;
   * reward + exact value.
 * **Evaluation:** closed-loop success, stages completed, steps, cost and time per step, plus value error against the exact solution.
-* **L2R reward on the toy, with and without the value.** The reward an L2R template writes (goal + "point close to the switch") never solves the toy, at any horizon up to 60 or any weight. With a value trained for that reward, it succeeds in 88% of episodes at H = 5 (75–100% over three training seeds, 1.3 ms per step), more than the same value with the goal-only reward (58%). See [section 5](#5-the-l2r-reward-with-and-without-the-learned-value).
+* **L2R reward on the toy, with and without the value.** The reward an L2R template writes (goal + "point close to the switch") never solves the toy, at any horizon up to 60 or any weight. With a value trained for that reward, it succeeds in 93% of section 4's episodes at H = 5 (84–100% over three training seeds, 1.0 ms per step). That is more than the same value with the goal-only reward (65%), and about the same as the goal-only value of section 3 (92%). See [section 5](#5-the-l2r-reward-with-and-without-the-learned-value).
 * **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. Without a value, the controllers need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. With the learned value, the goal-only reward succeeds in 75% of episodes at a 0.2 s plan that runs in real time (12% without it), and in 100% at 0.4 s. Getting there took long-horizon demonstrations to seed value iteration (the short-horizon controller never pushes the block, so plain value iteration never sees pushing) and a pessimistic value ensemble (otherwise the planner steers into states where V is wrongly low). See [Task A](#task-a-push-a-block-to-a-target).
 * **Franka Panda task C** (put a block in a drawer: grasp, lift, carry, release). Without a value, no horizon works. The goal-only reward never touches the block, and L2R grasps it but places at most 4 of 32 held-out blocks at any horizon up to 139 ms per step. The instructor asked whether short-horizon MPC with the learned value beats long-horizon MPC without it at the same compute time. It does: at H = 5 (22–28 ms per step), V + L2R places 18 of 32 (+14/−0 against L2R at H = 10, which takes about twice the time, p < 0.001). With fewer samples, so that L2R and staged shaping at H = 10, 20 and 40 simulate as many planner steps as V + L2R at H = 5, they place 0–4 of 32. A test fixed in advance on 128 new episodes (seed 501) confirms it: V + L2R at H = 5 places 61 of 128, against 39 for the best hand-written staged reward inside the control period (p = 0.005) and 7 for L2R at H = 10. That took retraining the value with hand-orientation features and rollouts started from every phase, and a selection rule fixed in advance. Task C also starts from task B's end states, after the hand lets go of the handle and returns home over the cabinet. There V + L2R still places 11–15 of 32 blocks, against at most 2 without the value. Over all controllers it places slightly fewer than from task C's own starts, and about half of that difference comes from task B leaving the drawer less open. See [Task C](#task-c-put-the-block-in-the-drawer).
 * **Tests:** 124 unit tests covering the reward API, the toy's L2R reward, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, task-C selection/diagnostics/rollout continuation/transfer/value features/staged shaping/starts from task B, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
@@ -238,56 +238,61 @@ Tasks A–C compare "L2R" (the reward an L2R template writes, with a palm term o
 
 **Value.** One network V_θ(x; ψ) per seed (`scripts/train_value_l2r.py`), trained with the recipe of section 3 (100 rounds, 3 × 128, on-policy states, 80k replay buffer). ψ carries the switch weight: 0 for 25% of states (so the same network serves "V + goal only") and log-uniform in [0.1, 3] × goal weight otherwise. Three seeds (0, 1, 2), about 30 minutes each with three running side by side on an M4.
 
-**Setup** (`scripts/compare_l2r.py`):
-* the 10 unseen test goals of section 3, with 100 episodes (10 random starts per goal);
+**Setup** (`scripts/compare_l2r.py --episodes 50`), the same as in section 4:
+* the 10 unseen test goals of section 3 and the same 50 episodes (5 random starts per goal), with the same starts and planner noise seed. The goal-only row reproduces section 4's "reward only" row exactly, so stopping costs at the goal changes nothing there;
 * 256 samples and 1 iteration per step for every controller, with knots above H = 10 as in section 4;
 * episodes report the task (goal-only) cost.
 
-**Success rate** at ratio 1. V rows give the mean over seeds with seeds 0 / 1 / 2 in brackets; ms per step is in square brackets.
+**Success rate** at ratio 1. V columns give the mean over seeds, with seeds 0 / 1 / 2 in brackets; ms per step is in square brackets. The last two columns are copied from section 4 (same episodes): the goal-only value of section 3 and hand-written staged shaping.
 
-| H | goal only | L2R | V + goal only | **V + L2R** | exact V + L2R |
-|---|---|---|---|---|---|
-| 1 | 0.00 | 0.00 | 0.42 (0.28 / 0.53 / 0.46) | 0.25 (0.27 / 0.39 / 0.08) | 1.00 |
-| 2 | 0.00 | 0.00 | 0.57 (0.44 / 0.65 / 0.63) | 0.77 (0.71 / 1.00 / 0.61) | 1.00 |
-| 3 | 0.00 | 0.00 | 0.59 (0.50 / 0.64 / 0.62) | 0.78 (0.63 / 1.00 / 0.72) | 1.00 |
-| 5 | 0.00 [0.9] | 0.00 [0.8] | 0.58 (0.49 / 0.61 / 0.64) [1.3] | **0.88** (0.90 / 1.00 / 0.75) [1.3] | 1.00 [1.0] |
-| 10 | 0.00 | 0.00 | 0.56 (0.45 / 0.57 / 0.66) | **0.89** (0.91 / 1.00 / 0.76) [2.0] | 1.00 |
-| 15 | 0.01 | 0.00 | 0.11 | 0.00 | 0.00 |
-| 20 | 0.01 | 0.00 | 0.12 | 0.00 | 0.00 |
-| 30 | 0.02 | 0.00 | 0.21 | 0.00 | 0.00 |
-| 40 | 0.05 | 0.00 | 0.30 | 0.00 | 0.00 |
-| 60 | 0.22 [8.6] | 0.00 [8.1] | 0.37 | 0.00 | 0.00 [9.1] |
+| H | goal only | L2R | V + goal only | **V + L2R** | exact V + L2R | section 4: learned V | section 4: staged shaping |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.00 | 0.00 | 0.42 (0.22 / 0.54 / 0.50) | 0.30 (0.32 / 0.46 / 0.12) | 1.00 | 0.72 | 0.60 |
+| 2 | 0.00 | 0.00 | 0.58 (0.38 / 0.68 / 0.68) | 0.81 (0.78 / 1.00 / 0.66) | 1.00 | 0.80 | 0.70 |
+| 3 | 0.00 | 0.00 | 0.63 (0.50 / 0.68 / 0.72) | 0.80 (0.66 / 1.00 / 0.74) | 1.00 | 0.80 | 0.70 |
+| 5 | 0.00 [0.8] | 0.00 [0.8] | 0.65 (0.50 / 0.72 / 0.72) [1.0] | **0.93** (0.94 / 1.00 / 0.84) [1.0] | 1.00 [0.9] | 0.92 | 0.70 |
+| 10 | 0.00 | 0.00 | 0.58 (0.38 / 0.64 / 0.72) | **0.95** (0.96 / 1.00 / 0.90) [1.7] | 1.00 | 0.74 | 0.70 |
+| 15 | 0.00 | 0.00 | 0.11 | 0.01 | 0.00 | 0.16 | 0.80 |
+| 20 | 0.00 | 0.00 | 0.14 | 0.00 | 0.00 | 0.18 | 1.00 |
+| 30 | 0.02 | 0.00 | 0.26 | 0.00 | 0.00 | 0.38 | 0.98 |
+| 40 | 0.02 | 0.00 | 0.36 | 0.01 | 0.00 | 0.44 | 0.94 |
+| 60 | 0.20 [7.9] | 0.00 [7.9] | 0.41 | 0.00 | 0.00 [8.2] | 0.46 | 0.90 |
 
-Paired on the same 100 episodes (exact McNemar test), V + L2R at H = 5 beats L2R at every horizon from 1 to 60 for every seed (+90/−0, +100/−0, +75/−0; p < 10⁻²²). It beats V + goal only at H = 5 with the same network (+43/−2, +39/−0, +12/−1; p ≤ 0.004). The exact value still does better: 100% against 75–100%.
+Paired on the same 50 episodes (exact McNemar test):
+* V + L2R at H = 5 beats L2R at every horizon from 1 to 60, for every seed (+47/−0, +50/−0, +42/−0; p < 10⁻¹²).
+* It beats V + goal only at H = 5 with the same network for seeds 0 and 1 (+24/−2, p < 10⁻⁴; +14/−0, p < 10⁻³). Seed 2 is not significant (+7/−1, p = 0.07).
+* The exact value still does better (100% against 84–100%).
 
-**Ratio sweep**, success (V: mean over the three seeds):
+**Ratio sweep**, success on the same 50 episodes (V: mean over the three seeds):
 
 | controller | H | 0.1 | 0.3 | 1 | 3 |
 |---|---|---|---|---|---|
-| L2R | 3 / 5 / 10 / 20 / 40 | ≤ 0.02 at every H | ≤ 0.01 | 0.00 | 0.00 |
-| V + L2R | 3 | 0.66 | 0.76 | 0.78 | 0.23 |
-| V + L2R | 5 | 0.67 | 0.76 | **0.88** | 0.38 |
-| V + L2R | 10 | 0.64 | 0.73 | **0.89** | 0.63 |
-| V + L2R | 20 | 0.14 | 0.20 | 0.00 | 0.00 |
-| V + L2R | 40 | 0.36 | 0.36 | 0.00 | 0.00 |
+| L2R | 3 / 5 / 10 / 20 / 40 | 0.00 | 0.00 | 0.00 | 0.00 |
+| V + L2R | 3 | 0.73 | 0.84 | 0.80 | 0.26 |
+| V + L2R | 5 | 0.70 | 0.83 | **0.93** | 0.38 |
+| V + L2R | 10 | 0.67 | 0.77 | **0.95** | 0.61 |
+| V + L2R | 20 | 0.21 | 0.29 | 0.00 | 0.00 |
+| V + L2R | 40 | 0.46 | 0.35 | 0.01 | 0.00 |
 | exact V + L2R | 3 / 5 | 1.00 | 1.00 | 1.00 | 1.00 |
-| exact V + L2R | 10 | 0.86 | 0.95 | 1.00 | 0.96 |
-| exact V + L2R | 20 / 40 | 0.11 / 0.31 | 0.13 / 0.31 | 0.00 | 0.00 |
+| exact V + L2R | 10 | 0.84 | 1.00 | 1.00 | 0.98 |
+| exact V + L2R | 20 / 40 | 0.14 / 0.48 | 0.20 / 0.38 | 0.00 | 0.00 |
 
-![L2R horizon sweep](results/keydoor_l2r/horizon_sweep.png)
+**Larger check, 100 episodes** (10 starts per goal, `scripts/compare_l2r.py`, `results/keydoor_l2r/`). The conclusions are the same with numbers a few points lower: V + L2R reaches 0.88 at H = 5 (0.90 / 1.00 / 0.75) and 0.89 at H = 10, V + goal only 0.58 and 0.56, and L2R 0.00–0.02 at every horizon and ratio. V + L2R beats V + goal only at H = 5 for every seed (+43/−2, +39/−0, +12/−1; p ≤ 0.004).
 
-![L2R ratio sweep](results/keydoor_l2r/ratio_sweep.png)
+![L2R horizon sweep](results/keydoor_l2r_ep50/horizon_sweep.png)
 
-![paths at H = 5](results/keydoor_l2r/paths_H5.png)
+![L2R ratio sweep](results/keydoor_l2r_ep50/ratio_sweep.png)
+
+![paths at H = 5](results/keydoor_l2r_ep50/paths_H5.png)
 
 What it shows:
 
-* **L2R alone never solves the toy** (0–2% at every horizon from 1 to 60 and every ratio), even though costs stop at the goal. The goal and switch terms together have their minimum between the two. With the door closed that point is at the wall, so the planner parks there and rarely reaches the switch (at most 1% of episodes press it). Unlike task A, the palm-style term here points away from the goal once it has done its job.
-* **With the learned value, the same reward works at H = 2–10:** 88% at H = 5 (1.3 ms per step) against 0% for L2R at H = 60 (8.1 ms). V supplies what the fixed reward cannot: after the switch, going to the goal is cheaper than staying near the switch.
-* **The L2R term helps the learned value.** With the same network, V + L2R beats V + goal only at H = 2–10 (88% against 58% at H = 5). Every V + goal only failure ends without pressing the switch (its switch rate equals its success rate), while V + L2R presses it in 75–100% of episodes: the term pulls the short plans out of the region in front of the closed door, where V is least accurate. V + L2R is best at ratio 1, L2R's own default. At ratio 3 it falls to 23–63%: the term dominates and the learned V is not accurate enough to overrule it, while the exact V still gives 96–100%.
-* **V + goal only here is weaker than the goal-only value of section 3** (58% against 92% at H = 5). Its value error at switch weight 0 is 0.12–0.20 of the mean exact value on the check goals, against 0.10 there. The likely reason: the same network size and number of rounds also have to cover switch weights up to 3 × the goal weight, whose values are about 2.5 times larger already at ratio 1.
-* **Long horizons fail with the L2R term, even with the exact value** (0% at H ≥ 15, ratio ≥ 1). Over a 15–60-step plan the running cost of the switch term outweighs the terminal value, and with 256 samples the best plan found is to wait at the wall between goal and switch (episodes end there, at y ≈ 0.3–0.5). Smaller ratios fail less (exact V: 31% at H = 40 for ratio 0.1–0.3). With L2R, a short horizon is not only cheaper; it is required.
-* **The seeds differ by up to 25 points** (75–100% at H = 5). Seed 1 reaches 100% at H = 2–10; seed 2 stays at 72–76%.
+* **L2R alone never solves the toy:** 0% at every horizon from 1 to 60 and every ratio, even though costs stop at the goal. The goal and switch terms together have their minimum between the two. With the door closed that point is at the wall, so the planner parks there. At ratio ≤ 1 it almost never presses the switch. At ratio 3 and H = 20–40, 14–34% of episodes press it and then stay near it. Unlike task A, the palm-style term here points away from the goal once it has done its job.
+* **With the learned value, the same reward works at H = 2–10:** 93% at H = 5 (1.0 ms per step) against 0% for L2R at H = 60 (7.9 ms). V supplies what the fixed reward cannot: after the switch, going to the goal is cheaper than staying near the switch. On the same episodes this matches section 4's goal-only value at H = 5 (92%) and beats it at H = 10 (95% against 74%). It is also about as reliable as staged shaping at H = 20–60 (90–100%), with no stage logic.
+* **The L2R term helps the learned value.** With the same network, V + L2R beats V + goal only at H = 2–10 (93% against 65% at H = 5). At H = 2–10 nearly every V + goal only failure ends without pressing the switch (switch rate within 2 points of success rate). V + L2R presses it in 84–100% of episodes at H = 5. The term pulls the short plans out of the region in front of the closed door, where V is least accurate. V + L2R is best at ratio 1, L2R's own default. At ratio 3 it falls to 26–61%: the term dominates and the learned V is not accurate enough to overrule it, while the exact V still gives 98–100%.
+* **V + goal only here is weaker than the goal-only value of section 3** (65% against 92% at H = 5 on the same episodes). Its value error at switch weight 0 is 0.12–0.20 of the mean exact value on the check goals, against 0.10 there. The likely reason: the same network size and number of rounds also have to cover switch weights up to 3 × the goal weight, whose values are about 2.5 times larger already at ratio 1.
+* **Long horizons fail with the L2R term, even with the exact value** (0–1% at H ≥ 15, ratio ≥ 1). Over a 15–60-step plan the running cost of the switch term outweighs the terminal value. With 256 samples the best plan found is to wait at the wall between goal and switch; episodes end there, at y ≈ 0.3–0.5. Smaller ratios fail less (exact V: 38–48% at H = 40 for ratio 0.1–0.3). With L2R, a short horizon is not only cheaper; it is required.
+* **The seeds differ by up to 16 points** at H = 5 (84–100%). Seed 1 reaches 100% at H = 2–10; seed 2 gives 66–90%.
 
 ### 6. What it took to make value iteration work
 
@@ -680,7 +685,8 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 .venv/bin/python scripts/train_value.py --goal-mode random   # goal-conditioned value (~17 min)
 .venv/bin/python scripts/compare_controllers.py              # controller comparison + horizon sweep (~3 min)
 .venv/bin/python scripts/train_value_l2r.py --seed 0          # value for the L2R reward (~15 min alone; also seeds 1, 2)
-.venv/bin/python scripts/compare_l2r.py                       # L2R / V + L2R horizon and ratio sweep (~12 min)
+.venv/bin/python scripts/compare_l2r.py --episodes 50 --out results/keydoor_l2r_ep50   # L2R / V + L2R sweeps, section 4's episodes (~6 min)
+.venv/bin/python scripts/compare_l2r.py                       # the same on 100 episodes (~12 min)
 ```
 
 Task A (Panda):
@@ -735,7 +741,7 @@ Task C (Panda):
 * `run_push.py --video out.mp4` and `make_push_videos.py` need the optional extra (`uv pip install --python .venv/bin/python -e ".[video]"`). `--viewer` replays an episode in the MuJoCo viewer.
 * Settings live in `configs/keydoor.yaml`. The goal-conditioned settings are under `value.random_goals`, and the comparison settings under `compare`.
 * `compare_controllers.py` needs the goal-conditioned checkpoint from the previous command.
-* Outputs go to `results/keydoor_value/`, `results/keydoor_value_goals/`, `results/keydoor_compare/` and `results/keydoor_l2r/`. The L2R settings are under `l2r`; `compare_l2r.py` needs `checkpoints/value_keydoor_l2r_seed{0,1,2}.pt` (`--seeds` picks others).
+* Outputs go to `results/keydoor_value/`, `results/keydoor_value_goals/`, `results/keydoor_compare/`, `results/keydoor_l2r_ep50/` and `results/keydoor_l2r/`. The L2R settings are under `l2r`; `compare_l2r.py` needs `checkpoints/value_keydoor_l2r_seed{0,1,2}.pt` (`--seeds` picks others).
 * Trained values go to `checkpoints/value_keydoor_{fixed,random}.pt`.
 * `train_value.py --eval-only` re-evaluates a saved checkpoint.
 
