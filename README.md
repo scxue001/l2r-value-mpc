@@ -538,6 +538,8 @@ Successes out of 64 (drawer open at least 15 cm for 0.5 s, real model, 256 sampl
 | V + goal only | **52 / 50 / 56** | 63 / 64 / 64 | 62 / 64 / 64 |
 | V + L2R | 42 / 52 / 56 | 64 / 64 / 64 | 64 / 64 / 64 |
 
+![task B with three training seeds of the value](results/open_seeds/seeds.png)
+
 Paired by episode (the same start states and planner seed in every cell), exact McNemar test:
 
 * **The value's effect on the goal-only reward holds for every seed.** At H = 3, V + goal only against goal only: +52/−0, +50/−0 and +56/−0 (p < 10⁻¹⁴ each).
@@ -546,12 +548,12 @@ Paired by episode (the same start states and planner seed in every cell), exact 
 * **V + goal only never holds the handle** (0 of 576 episodes), since the gripper term was off in training. V + L2R holds it in 3–22 of 64 episodes per cell, L2R in 5–24.
 * The time per step in these runs is not reported: the cells ran on shared cluster nodes and their timing is too noisy to compare compute (V + goal only took longer at H = 5 than at H = 10).
 
-Per-episode outcomes are in `results/open_seeds/parts/*/episodes.csv`, the tables above in `results/open_seeds/paired.md`. To reproduce on the cluster:
+Per-episode outcomes are in `results/open_seeds/parts/*/episodes.csv`, the tables above in `results/open_seeds/paired.md`, the figure in `results/open_seeds/seeds.png`. To reproduce on the cluster:
 
 ```bash
 for s in 1 2; do RLOC_TRAIN_SEED=$s sbatch -A <account> -p <partition> hpc/train_value_open.sbatch; done
 sbatch -A <account> -p <partition> hpc/eval_open_seeds.sbatch     # 9 cells, one per array task
-.venv/bin/python scripts/pair_open_runs.py results/open_seeds/parts > results/open_seeds/paired.md
+.venv/bin/python scripts/pair_open_runs.py results/open_seeds/parts --plot results/open_seeds/seeds.png > results/open_seeds/paired.md
 ```
 
 `RLOC_TRAIN_SEED` writes to `results/open_value_s<seed>/` (seed 0 stays in `checkpoints/`). `hpc/eval_open_seeds.sbatch` takes `RLOC_EVAL_SEED` (1), `RLOC_EVAL_EPISODES` (64), `RLOC_EVAL_HORIZONS` (3,5,10), `RLOC_EVAL_ROUND` (40) and `RLOC_EVAL_OUT` (`results/open_seeds`).

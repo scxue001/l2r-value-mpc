@@ -15,8 +15,9 @@ Prints two markdown tables:
   python scripts/pair_open_runs.py results/open_seeds/parts
   python scripts/pair_open_runs.py results/open_seeds/parts --ref "goal only@3" "goal only@10" "L2R@3"
   python scripts/pair_open_runs.py results/open_seeds/parts --metric grasped
+  python scripts/pair_open_runs.py results/open_seeds/parts --plot results/open_seeds/seeds.png
 
-Only the standard library: it runs anywhere the CSV files are.
+Only the standard library, except --plot (matplotlib): it runs anywhere the CSV files are.
 """
 
 from __future__ import annotations
@@ -93,6 +94,46 @@ def parse_ref(text: str) -> tuple[str, int, str]:
     return m.group(1), int(m.group(2)), m.group(3) or ""
 
 
+# the colours of compare_open.py's horizon sweep
+COLORS = {"goal only": "tab:gray", "L2R": "tab:orange", "staged shaping": "tab:green",
+          "V + goal only": "tab:blue", "V + L2R": "tab:purple"}
+MARKERS = {"": "o", "s0": "o", "s1": "s", "s2": "^"}
+
+
+def plot(cells: dict[tuple, dict], metric: str, path: Path, dt_ms: float = 40.0) -> None:
+    """Metric against H for every cell, one line per value seed, with 95% Wilson intervals."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    lines = sorted({(c, v) for c, _, v in cells}, key=lambda k: (bool(k[1]), k[0].lower(), k[1]))
+    horizons = sorted({h for _, h, _ in cells})
+    fig, ax = plt.subplots(figsize=(6.5, 3.8))
+    for j, (controller, value) in enumerate(lines):
+        hs = [h for h in horizons if (controller, h, value) in cells]
+        rate, lo, hi = [], [], []
+        for h in hs:
+            eps = cells[(controller, h, value)]["episodes"].values()
+            k, n = sum(int(r[metric]) for r in eps), len(eps)
+            a, b = wilson(k, n)
+            rate.append(k / n), lo.append(k / n - a), hi.append(b - k / n)
+        shift = [h * 1.035 ** (j - len(lines) / 2) for h in hs]  # spread overlapping points
+        ax.errorbar(shift, rate, yerr=[lo, hi], fmt=MARKERS.get(value, "o") + "-", ms=4, lw=1.2, capsize=2,
+                    color=COLORS.get(controller), alpha=1.0 if not value else 0.8,
+                    label=controller + (f" (value seed {value[1:]})" if value else ""))
+    ax.set_xscale("log")
+    ax.set_xticks(horizons)
+    ax.set_xticklabels([str(h) for h in horizons])
+    ax.minorticks_off()
+    ax.set(xlabel=f"horizon H (steps of {dt_ms:.0f} ms)", ylabel=f"{metric} rate (95% interval)", ylim=(-0.05, 1.05))
+    n = sorted({len(c["episodes"]) for c in cells.values()})
+    ax.set_title(f"task B: three training seeds of the value, {'/'.join(map(str, n))} episodes per point")
+    ax.legend(fontsize=7, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("folders", nargs="+", help="folders searched for episodes.csv")
@@ -101,9 +142,12 @@ def main():
                          "(default: every cell without a value at the same H)")
     ap.add_argument("--metric", default="success", choices=("success", "grasped", "opened"),
                     help="per-episode outcome to count (default: success)")
+    ap.add_argument("--plot", type=Path, default=None, help="also save the metric against H as this image")
     args = ap.parse_args()
 
     cells = load(args.folders)
+    if args.plot:
+        plot(cells, args.metric, args.plot)
     order = sorted(cells, key=lambda k: (k[1], bool(k[2]), k[0].lower(), k[2]))  # per H: baselines, then values
     sizes = {len(c["episodes"]) for c in cells.values()}
     seeds = {c["seed"] for c in cells.values()}
