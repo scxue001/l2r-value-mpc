@@ -488,7 +488,7 @@ Success rises over the first 20 rounds and then stays between 44% and 69%; with 
 
 ## Task B: open the drawer
 
-The Panda opens the drawer by its handle. Two stages: close the hand around the handle, then pull. The reward for "open the drawer" only says where the drawer should end up. The environment (`rloc/envs/panda_drawer_open.py`), a hand-written grasp-and-pull controller, scripted demonstrations and the value-iteration script are in place (`rloc/eval/drawer.py`, `scripts/*_open*.py`). With V, the goal-only reward opens the drawer at H = 5 instead of H = 10; the L2R reward already does at H = 3 without V.
+The Panda opens the drawer by its handle. Two stages: close the hand around the handle, then pull. The reward for "open the drawer" only says where the drawer should end up. The environment (`rloc/envs/panda_drawer_open.py`), a hand-written grasp-and-pull controller, scripted demonstrations and the value-iteration script are in place (`rloc/eval/drawer.py`, `scripts/*_open*.py`). With V, the goal-only reward opens the drawer at H = 5 instead of H = 10; the L2R reward already does at H = 3 without V. On 64 new starts per cell with three training seeds of the value, V lifts the goal-only reward at H = 3 from 0/64 to 50–56/64 for every seed, but stays below L2R and staged shaping there (63–64/64); see [Three training seeds](#three-training-seeds-of-the-value).
 
 | | |
 |---|---|
@@ -523,6 +523,40 @@ The Panda opens the drawer by its handle. Two stages: close the hand around the 
 * **On task B the L2R reward is already enough.** Its palm term solves the first stage, so L2R succeeds at H = 3 without V. Task B shows that V can replace the hand-written stage hint, not that it beats it; task C has more stages.
 * **At H = 1–3, V + L2R is worse than L2R** and touches the table in 37–71 steps per episode (L2R: 0–31). The states such short plans reach are unlike V's training states (H = 5 rollouts and demonstrations), and the planner finds where V is wrongly low. Not yet checked: the ensemble spread on those states; possible fixes are rollouts at H = 1–5 or a larger κ.
 * **No controller grasps the handle reliably.** With `--require-grasp` (`results/open_compare_grasp/`), the best cell is V + L2R at H = 5 with 81%, against 44% for L2R; goal only and V + goal only never hold the handle, because no term asks for closed fingers. With 16 episodes one standard deviation is about 12%.
+
+### Three training seeds of the value
+
+The comparison above uses one value (training seed 0) and 16 episodes per cell. To check that the effect does not depend on that one run, the value was trained again with `value.seed` = 1 and 2 (the same recipe and the same demonstrations; the seed sets the initial weights, the sampled states, ψ and the rollouts), and every controller was rerun on 64 new starts per cell (`--seed 1`: start states from seed 501, which no earlier task-B run used). Round 40 was fixed in advance for every seed. Training on the cluster (`n2c48m24`, 24 CPUs) took 1 h 45 min for seed 1 and 1 h 42 min for seed 2. At round 40 they reach a held-out Bellman error of 0.24 and 0.23 and a demonstration correlation of 0.97 and 0.98 (seed 0: 0.25–0.27 and 0.97–0.98). The 5-round checks (8 episodes, H = 5, goal-only reward) opened the drawer 7/8 at round 5 and 8/8 from round 10 on, for both seeds, and never held the handle.
+
+Successes out of 64 (drawer open at least 15 cm for 0.5 s, real model, 256 samples per step), value seeds 0 / 1 / 2:
+
+| controller | H = 3 | H = 5 | H = 10 |
+|---|---|---|---|
+| goal only | 0 | 1 | 62 |
+| L2R | 64 | 64 | 64 |
+| staged shaping | 63 | 63 | 64 |
+| V + goal only | **52 / 50 / 56** | 63 / 64 / 64 | 62 / 64 / 64 |
+| V + L2R | 42 / 52 / 56 | 64 / 64 / 64 | 64 / 64 / 64 |
+
+![task B with three training seeds of the value](results/open_seeds/seeds.png)
+
+Paired by episode (the same start states and planner seed in every cell), exact McNemar test:
+
+* **The value's effect on the goal-only reward holds for every seed.** At H = 3, V + goal only against goal only: +52/−0, +50/−0 and +56/−0 (p < 10⁻¹⁴ each).
+* **At H = 3 the value stays below the hand-written rewards, for every seed.** V + goal only against L2R: +0/−12, +0/−14, +0/−8 (p = 0.0005, 0.0001, 0.008); against staged shaping: +1/−12, +1/−14, +1/−8 (p = 0.003, 0.001, 0.04). Adding V to L2R lowers it at H = 3 (+0/−22, +0/−12, +0/−8 against L2R alone), as in the 16-episode sweep.
+* **At H = 5 and 10 every controller except goal only at H = 5 opens the drawer in 62–64 of 64 episodes**, so there the comparison cannot separate them.
+* **V + goal only never holds the handle** (0 of 576 episodes), since the gripper term was off in training. V + L2R holds it in 3–22 of 64 episodes per cell, L2R in 5–24.
+* The time per step in these runs is not reported: the cells ran on shared cluster nodes and their timing is too noisy to compare compute (V + goal only took longer at H = 5 than at H = 10).
+
+Per-episode outcomes are in `results/open_seeds/parts/*/episodes.csv`, the tables above in `results/open_seeds/paired.md`, the figure in `results/open_seeds/seeds.png`. To reproduce on the cluster:
+
+```bash
+for s in 1 2; do RLOC_TRAIN_SEED=$s sbatch -A <account> -p <partition> hpc/train_value_open.sbatch; done
+sbatch -A <account> -p <partition> hpc/eval_open_seeds.sbatch     # 9 cells, one per array task
+.venv/bin/python scripts/pair_open_runs.py results/open_seeds/parts --plot results/open_seeds/seeds.png > results/open_seeds/paired.md
+```
+
+`RLOC_TRAIN_SEED` writes to `results/open_value_s<seed>/` (seed 0 stays in `checkpoints/`). `hpc/eval_open_seeds.sbatch` takes `RLOC_EVAL_SEED` (1), `RLOC_EVAL_EPISODES` (64), `RLOC_EVAL_HORIZONS` (3,5,10), `RLOC_EVAL_ROUND` (40) and `RLOC_EVAL_OUT` (`results/open_seeds`).
 
 ## Task C: put the block in the drawer
 
@@ -908,12 +942,13 @@ assets/
 configs/            keydoor.yaml, panda_push.yaml, panda_drawer_open.yaml, panda_drawer_place.yaml
 docs/media/         short demo videos of task A
 hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge;
+                    task B: train_value_open.sbatch (RLOC_TRAIN_SEED), eval_open_seeds.sbatch for the three-seed comparison;
                     task C: train_place_v2.sbatch for the retraining arms, compare_place.sbatch for one cell per array task)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
                     train_value_l2r.py, compare_l2r.py,
                     run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
                     make_push_videos.py,
-                    task B: run_open.py, collect_open_demos.py, train_value_open.py, compare_open.py,
+                    task B: run_open.py, collect_open_demos.py, train_value_open.py, compare_open.py, pair_open_runs.py,
                     task C: run_place.py, collect_place_demos.py, train_value_place.py, eval_place_snapshots.py,
                     check_place_selection.py, compare_place.py, time_place.py, merge_place_compare.py,
                     pair_place_runs.py, diagnose_place_value.py, ablate_place_rollouts.py, make_b_handoff.py
@@ -928,6 +963,6 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 ## Not done yet
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
-* Task B: ψ from the LLM translator for about ten paraphrases of "open the drawer" (including half-open targets); training V with the gripper term on, for a grasp rather than a hook.
+* Task B: ψ from the LLM translator for about ten paraphrases of "open the drawer" (including half-open targets); training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
 * The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.
