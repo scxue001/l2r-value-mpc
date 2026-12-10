@@ -17,10 +17,26 @@ from typing import Optional
 
 import torch
 
-from rloc.core.reward_api import ControlEffort, PositionTarget, Reward
+from rloc.core.reward_api import ControlEffort, Distance, PositionTarget, Reward
 from rloc.envs.base import BatchedEnv
 
 Tensor = torch.Tensor
+
+
+class UntilGoalReward(Reward):
+    """A reward whose stage cost is zero once the point is inside the goal ball.
+
+    Episodes end there, and the exact value already treats those states as
+    terminal (``KeyDoorDP``).  With the goal-only reward this changes almost
+    nothing (the goal cost inside the ball is below tol^2).  With a term that is
+    not zero at the goal, such as the L2R ``switch`` term, it is what makes the
+    cost-to-go finite and the goal its minimum.
+    """
+
+    def stage_cost(self, env, x: Tensor, u: Tensor, psi: Tensor) -> Tensor:
+        c = super().stage_cost(env, x, u, psi)
+        at_goal = env.success(x, self.unpack(psi)["goal"][1]["target"])
+        return torch.where(at_goal, torch.zeros_like(c), c)
 
 
 @dataclass
@@ -99,13 +115,27 @@ class KeyDoor2D(BatchedEnv):
         return Reward({"goal": PositionTarget("point", 2, norm), "effort": ControlEffort()})
 
     @staticmethod
-    def make_psi(reward: Reward, goal, goal_weight=1.0, effort_weight=0.01) -> Tensor:
+    def l2r_reward(norm: str = "quadratic") -> Reward:
+        """What an L2R template writes for the toy: go to the goal, and bring the
+        point close to the switch (``set_l2_distance_reward(point, switch)``).
+
+        The switch term is always on: a fixed L2R reward has no stages.  Costs
+        stop inside the goal ball (``UntilGoalReward``), as episodes do.
+        """
+        return UntilGoalReward({"goal": PositionTarget("point", 2, norm), "switch": Distance("point", "switch", norm),
+                                "effort": ControlEffort()})
+
+    @staticmethod
+    def make_psi(reward: Reward, goal, goal_weight=1.0, effort_weight=0.01, switch_weight=0.0) -> Tensor:
         """psi [P] for one goal [2], or psi [n, P] for goals [n, 2].
 
         Weights may be scalars or (for a batch of goals) tensors [n].
+        ``switch_weight`` is used only by rewards with a ``switch`` term.
         """
         goal = torch.as_tensor(goal, dtype=torch.float32)
         spec = {"goal": {"weight": goal_weight, "target": goal}, "effort": {"weight": effort_weight}}
+        if "switch" in reward.terms:
+            spec["switch"] = {"weight": switch_weight}
         if goal.ndim == 1:
             return reward.pack(spec)
         return reward.pack_batch(len(goal), spec)
