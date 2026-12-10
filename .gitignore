@@ -6,6 +6,9 @@ __pycache__/
 results/**
 !results/**/
 !results/**/*.png
+# task B, three value seeds: per-episode outcomes and the paired tables
+!results/open_seeds/parts/*/episodes.csv
+!results/open_seeds/paired.md
 checkpoints/
 .DS_Store
 *.pdf
