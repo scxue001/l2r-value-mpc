@@ -92,3 +92,19 @@ compare:                 # controller comparison and horizon sweep (scripts/comp
   tune_goals: 10
   tune_episodes: 30
   paths_horizon: 5
+
+l2r:                     # L2R-style reward on the toy (scripts/train_value_l2r.py, scripts/compare_l2r.py)
+  # psi_L2R = goal + Distance(point, switch) + effort.  L2R gives every term the
+  # same default weight (5), so the switch weight is a multiple of the goal weight:
+  ratio: 1.0             # the L2R default (switch weight = goal weight)
+  ratios: [0.1, 0.3, 1.0, 3.0]          # robustness sweep
+  ratio_horizons: [3, 5, 10, 20, 40]
+  # value training: switch ratio 0 (goal only) for a share of states, else log-uniform
+  train_zero_frac: 0.25
+  train_ratio_range: [0.1, 3.0]
+  seeds: [0, 1, 2]       # one value per seed; the comparison reports each
+  ckpt: checkpoints/value_keydoor_l2r_seed{seed}.pt
+  test_set: unseen_goals
+  num_episodes: 100      # 10 per test goal; --episodes 50 gives exactly the episodes of compare (section 4)
+  horizons: [1, 2, 3, 5, 10, 15, 20, 30, 40, 60]
+  knot_spacing: 5        # horizons > 10 use one knot every 5 steps
