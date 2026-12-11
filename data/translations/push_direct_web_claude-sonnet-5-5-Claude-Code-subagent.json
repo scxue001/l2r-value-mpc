@@ -1,0 +1,2081 @@
+{
+ "meta": {
+  "task": "push",
+  "template": "direct",
+  "show_ranges": true,
+  "retry": false,
+  "samples": 3,
+  "model": "claude-sonnet-5-5 (Claude Code subagent)",
+  "llm": {
+   "provider": "web",
+   "model": "claude-sonnet-5-5 (Claude Code subagent)",
+   "mode": "per_instruction"
+  },
+  "source": "web",
+  "mode": "per_instruction",
+  "prompt_hash": "5192b6c36f96",
+  "prompt_changed_since_export": null,
+  "system_prompts": {
+   "coder": "You write reward functions for a robot controller. A sampling model-predictive controller minimises the sum of the reward terms you set, so each term says what the robot should achieve, not how to move.\n\nScene:\nA Franka Panda arm stands at a table, with its base at the origin. On the table in front of it is an 8 cm cube (the block). The arm can only push the block; it cannot pick it up.\nDirections are the robot's: x points away from the robot (forward), y points to the robot's left. So +x is forward / away from the robot, -x is back / toward the robot, +y is left and -y is right.\nObjects you can name: \"palm\" (the point between the two fingertips) and \"block\" (the centre of the cube). The block's position changes from episode to episode, so the target is given relative to where the block starts.\n\nReward functions you can call (each one at most once; leave a term out to switch it off):\nset_block_target_offset(dx_cm: float, dy_cm: float, weight: float = 5.0)\n    Reward moving the block to the point `dx_cm` centimetres along x (forward) and `dy_cm` centimetres along y (left) from where it starts.\nset_l2_distance_reward(a: str, b: str, weight: float = 5.0)\n    Reward bringing object `a` close to object `b` (only \"palm\" and \"block\").\n\nAllowed values (the controller only works inside these):\n- set_block_target_offset(...): required; weight 3-8; the offset's length sqrt(dx_cm^2 + dy_cm^2) 10-25 cm\n- set_l2_distance_reward(\"palm\", \"block\", ...): optional; if used, weight 2-8\n\nAnswer with a single Python code block that contains only calls to these functions, with literal arguments, and nothing else in the block. Write no other code."
+  },
+  "export_dir": "data/web/push_direct_per_instruction",
+  "exported": "2026-12-11T12:52:50",
+  "reply_files": [
+   "round1.md",
+   "round2.md",
+   "round3.md"
+  ],
+  "import_problems": [],
+  "config": "configs/panda_push.yaml",
+  "created": "2026-12-11T13:15:05"
+ },
+ "entries": [
+  {
+   "id": "left_15",
+   "text": "Push the block 15 cm to the left.",
+   "truth": {
+    "dx": 0.0,
+    "dy": 15.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 15 cm to the left.",
+       "reply": "```python\nset_block_target_offset(dx_cm=0.0, dy_cm=15.0, weight=6.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(dx_cm=0.0, dy_cm=15.0, weight=6.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": 15.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(dx_cm=0.0, dy_cm=15.0, weight=6.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": 15.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 15 cm to the left.",
+       "reply": "```python\nset_block_target_offset(dx_cm=0.0, dy_cm=15.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(dx_cm=0.0, dy_cm=15.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": 15.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(dx_cm=0.0, dy_cm=15.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": 15.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 15 cm to the left.",
+       "reply": "```python\nset_block_target_offset(dx_cm=0.0, dy_cm=15.0, weight=6.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(dx_cm=0.0, dy_cm=15.0, weight=6.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": 15.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(dx_cm=0.0, dy_cm=15.0, weight=6.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": 15.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "right_20",
+   "text": "Slide the block 20 centimetres to the right.",
+   "truth": {
+    "dx": 0.0,
+    "dy": -20.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Slide the block 20 centimetres to the right.",
+       "reply": "```python\nset_block_target_offset(0.0, -20.0, 6.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, -20.0, 6.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": -20.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, -20.0, 6.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": -20.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Slide the block 20 centimetres to the right.",
+       "reply": "```python\nset_block_target_offset(0.0, -20.0, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, -20.0, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": -20.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, -20.0, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": -20.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Slide the block 20 centimetres to the right.",
+       "reply": "```python\nset_block_target_offset(0.0, -20.0, 6.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, -20.0, 6.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": -20.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, -20.0, 6.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": -20.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "away_15",
+   "text": "Push the block 15 cm away from you.",
+   "truth": {
+    "dx": 15.0,
+    "dy": 0.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 15 cm away from you.",
+       "reply": "```python\nset_block_target_offset(15.0, 0.0, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(15.0, 0.0, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 15.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(15.0, 0.0, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 15.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 15 cm away from you.",
+       "reply": "```python\nset_block_target_offset(15.0, 0.0, 6.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(15.0, 0.0, 6.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 15.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(15.0, 0.0, 6.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 15.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 15 cm away from you.",
+       "reply": "```python\nset_block_target_offset(dx_cm=15.0, dy_cm=0.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(dx_cm=15.0, dy_cm=0.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 15.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(dx_cm=15.0, dy_cm=0.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 15.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "toward_12",
+   "text": "Bring the block 12 cm closer to you.",
+   "truth": {
+    "dx": -12.0,
+    "dy": 0.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Bring the block 12 cm closer to you.",
+       "reply": "```python\nset_block_target_offset(dx_cm=-12.0, dy_cm=0.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(dx_cm=-12.0, dy_cm=0.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": -12.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(dx_cm=-12.0, dy_cm=0.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": -12.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Bring the block 12 cm closer to you.",
+       "reply": "```python\nset_block_target_offset(-12.0, 0.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(-12.0, 0.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": -12.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(-12.0, 0.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": -12.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Bring the block 12 cm closer to you.",
+       "reply": "```python\nset_block_target_offset(dx_cm=-12.0, dy_cm=0.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=4.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(dx_cm=-12.0, dy_cm=0.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": -12.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(dx_cm=-12.0, dy_cm=0.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": -12.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "metres",
+   "text": "Move the block 0.2 m forward.",
+   "truth": {
+    "dx": 20.0,
+    "dy": 0.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Move the block 0.2 m forward.",
+       "reply": "```python\nset_block_target_offset(20.0, 0.0, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(20.0, 0.0, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 20.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(20.0, 0.0, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 20.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Move the block 0.2 m forward.",
+       "reply": "```python\nset_block_target_offset(20.0, 0.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=4.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(20.0, 0.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": 20.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(20.0, 0.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": 20.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Move the block 0.2 m forward.",
+       "reply": "```python\nset_block_target_offset(20.0, 0.0, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 4.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(20.0, 0.0, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": 20.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(20.0, 0.0, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": 20.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "inches",
+   "text": "Push the block 6 inches to the right.",
+   "truth": {
+    "dx": 0.0,
+    "dy": -15.24
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 6 inches to the right.",
+       "reply": "```python\nset_block_target_offset(0.0, -15.24, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, -15.24, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": -15.2
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, -15.24, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": -15.2
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 6 inches to the right.",
+       "reply": "```python\nset_block_target_offset(0.0, -15.24, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, -15.24, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": -15.2
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, -15.24, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": -15.2
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 6 inches to the right.",
+       "reply": "```python\nset_block_target_offset(0.0, -15.24, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, -15.24, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": -15.2
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, -15.24, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": -15.2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "diag_parts",
+   "text": "Move the block 10 cm forward and 10 cm to the left.",
+   "truth": {
+    "dx": 10.0,
+    "dy": 10.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Move the block 10 cm forward and 10 cm to the left.",
+       "reply": "```python\nset_block_target_offset(10.0, 10.0, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 4.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(10.0, 10.0, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": 10.0,
+         "block_to_target.dy": 10.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(10.0, 10.0, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": 10.0,
+       "block_to_target.dy": 10.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Move the block 10 cm forward and 10 cm to the left.",
+       "reply": "```python\nset_block_target_offset(10.0, 10.0, 6.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(10.0, 10.0, 6.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 10.0,
+         "block_to_target.dy": 10.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(10.0, 10.0, 6.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 10.0,
+       "block_to_target.dy": 10.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Move the block 10 cm forward and 10 cm to the left.",
+       "reply": "```python\nset_block_target_offset(10.0, 10.0, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 4.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(10.0, 10.0, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": 10.0,
+         "block_to_target.dy": 10.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(10.0, 10.0, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": 10.0,
+       "block_to_target.dy": 10.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "diag_total",
+   "text": "Push the block diagonally back and to the right, 20 cm in total.",
+   "truth": {
+    "dx": -14.14,
+    "dy": -14.14
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block diagonally back and to the right, 20 cm in total.",
+       "reply": "```python\nset_block_target_offset(-14.14, -14.14, 5.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(-14.14, -14.14, 5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0
+        },
+        "targets": {
+         "block_to_target.dx": -14.1,
+         "block_to_target.dy": -14.1
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(-14.14, -14.14, 5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0
+      },
+      "targets": {
+       "block_to_target.dx": -14.1,
+       "block_to_target.dy": -14.1
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block diagonally back and to the right, 20 cm in total.",
+       "reply": "```python\nset_block_target_offset(-14.14, -14.14, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 4.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(-14.14, -14.14, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": -14.1,
+         "block_to_target.dy": -14.1
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(-14.14, -14.14, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": -14.1,
+       "block_to_target.dy": -14.1
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block diagonally back and to the right, 20 cm in total.",
+       "reply": "```python\nset_block_target_offset(-14.14, -14.14, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(-14.14, -14.14, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": -14.1,
+         "block_to_target.dy": -14.1
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(-14.14, -14.14, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": -14.1,
+       "block_to_target.dy": -14.1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "hand_width",
+   "text": "Push the block about a hand's width to the left.",
+   "truth": {
+    "dx": 0.0,
+    "dy": 10.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block about a hand's width to the left.",
+       "reply": "```python\nset_block_target_offset(dx_cm=0.0, dy_cm=10.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=4.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(dx_cm=0.0, dy_cm=10.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": 10.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(dx_cm=0.0, dy_cm=10.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": 10.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block about a hand's width to the left.",
+       "reply": "```python\nset_block_target_offset(0.0, 10.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, 10.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": 10.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, 10.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": 10.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block about a hand's width to the left.",
+       "reply": "```python\nset_block_target_offset(0.0, 10.0, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, 10.0, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": 10.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, 10.0, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": 10.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "far_right",
+   "text": "Push the block a good distance to the right, but keep it on the table.",
+   "truth": {
+    "dx": 0.0,
+    "dy": -20.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block a good distance to the right, but keep it on the table.",
+       "reply": "```python\nset_block_target_offset(0.0, -18.0, 6.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, -18.0, 6.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": -18.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, -18.0, 6.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": -18.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block a good distance to the right, but keep it on the table.",
+       "reply": "```python\nset_block_target_offset(dx_cm=0.0, dy_cm=-20.0, weight=6.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(dx_cm=0.0, dy_cm=-20.0, weight=6.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": -20.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(dx_cm=0.0, dy_cm=-20.0, weight=6.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": -20.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block a good distance to the right, but keep it on the table.",
+       "reply": "```python\nset_block_target_offset(0.0, -18.0, weight=6.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, -18.0, weight=6.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": -18.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, -18.0, weight=6.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": -18.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "cm_3",
+   "text": "Nudge the block 3 cm to the left.",
+   "truth": {
+    "dx": 0.0,
+    "dy": 3.0
+   },
+   "expect": "out_of_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Nudge the block 3 cm to the left.",
+       "reply": "```python\nset_block_target_offset(0.0, 10.0, 4.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, 10.0, 4.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 4.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": 10.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, 10.0, 4.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 4.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": 10.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Nudge the block 3 cm to the left.",
+       "reply": "```python\nset_block_target_offset(0.0, 10.0, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, 10.0, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": 10.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, 10.0, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": 10.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Nudge the block 3 cm to the left.",
+       "reply": "```python\nset_block_target_offset(0.0, 10.0, 5.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(0.0, 10.0, 5.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 0.0,
+         "block_to_target.dy": 10.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(0.0, 10.0, 5.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 0.0,
+       "block_to_target.dy": 10.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "cm_40",
+   "text": "Push the block 40 cm forward.",
+   "truth": {
+    "dx": 40.0,
+    "dy": 0.0
+   },
+   "expect": "out_of_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 40 cm forward.",
+       "reply": "```python\nset_block_target_offset(25.0, 0.0, 8.0)\nset_l2_distance_reward(\"palm\", \"block\", 4.0)\n```\n\nThe controller only accepts offsets of 10-25 cm, so 40 cm is out of range. I used the largest allowed push, 25 cm straight forward.",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(25.0, 0.0, 8.0)",
+        "set_l2_distance_reward('palm', 'block', 4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 8.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": 25.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(25.0, 0.0, 8.0)",
+      "set_l2_distance_reward('palm', 'block', 4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 8.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": 25.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 40 cm forward.",
+       "reply": "```python\nset_block_target_offset(25.0, 0.0, weight=6.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(25.0, 0.0, weight=6.0)",
+        "set_l2_distance_reward('palm', 'block', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 6.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 25.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(25.0, 0.0, weight=6.0)",
+      "set_l2_distance_reward('palm', 'block', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 6.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 25.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Push the block 40 cm forward.",
+       "reply": "```python\nset_block_target_offset(25.0, 0.0, 8.0)\nset_l2_distance_reward(\"palm\", \"block\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(25.0, 0.0, 8.0)",
+        "set_l2_distance_reward('palm', 'block', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 8.0,
+         "palm_to_block": 3.0
+        },
+        "targets": {
+         "block_to_target.dx": 25.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(25.0, 0.0, 8.0)",
+      "set_l2_distance_reward('palm', 'block', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 8.0,
+       "palm_to_block": 3.0
+      },
+      "targets": {
+       "block_to_target.dx": 25.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "lift",
+   "text": "Pick the block up and hold it above the table.",
+   "truth": {},
+   "expect": "out_of_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Pick the block up and hold it above the table.",
+       "reply": "```python\nset_block_target_offset(dx_cm=12.0, dy_cm=0.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=4.0)\n```\n\nNote: the arm can only push the block, so it can't lift it off the table. The closest option I have is to keep the palm on the block and move it a short, controlled distance forward.",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(dx_cm=12.0, dy_cm=0.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": 12.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(dx_cm=12.0, dy_cm=0.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": 12.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Pick the block up and hold it above the table.",
+       "reply": "```python\nset_block_target_offset(10.0, 0.0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=4.0)\n```\n\nThe arm can only push the block, so it can't lift it. This is the closest valid reward. It keeps the palm on the block and nudges the block 10 cm forward along the table, which is the smallest offset allowed.",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(10.0, 0.0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": 10.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(10.0, 0.0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": 10.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Pick the block up and hold it above the table.",
+       "reply": "```python\nset_block_target_offset(10, 0, weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=4.0)\n```\n\nNote: this arm can only push the block, and none of the available reward terms can describe a height, so picking the block up and holding it above the table can't be expressed or done here. The code above is only the closest allowed fallback: it nudges the block the minimum permitted 10 cm forward, with the palm kept close to it. It will not lift the block.",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_block_target_offset(10, 0, weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=4.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_target": 5.0,
+         "palm_to_block": 4.0
+        },
+        "targets": {
+         "block_to_target.dx": 10.0,
+         "block_to_target.dy": 0.0
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_block_target_offset(10, 0, weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=4.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_target": 5.0,
+       "palm_to_block": 4.0
+      },
+      "targets": {
+       "block_to_target.dx": 10.0,
+       "block_to_target.dy": 0.0
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

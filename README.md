@@ -504,7 +504,22 @@ The same translator as for task B ([Rewards written by an LLM](#rewards-written-
 
 **Closed loop** (`scripts/compare_push_llm.py`). The same four controllers as for task B (LLM, V + LLM, oracle = goal only with the intended offset, V + oracle), plus the `V(palm 0) + LLM` diagnostic on request. Each instruction gets its own 16 starts, drawn so that its intended target lies on the trained part of the table; rows pair across controllers and translation files, not across instructions. The LLM's own offset may still put a target outside it in some episodes; those are run and flagged (`target_in_support`). An episode is on target when the final block is within 2 cm of the intended target and upright. The value is `checkpoints/value_push_ens_r20.pt`, the one task A's results above use. A smoke check on two instructions at H = 5 gave V + oracle 11/16 on target for "15 cm to the left", in line with the 75% of V + goal only above. Each cell takes 50–75 s on the laptop, so a full run of one translation file (about 10 instructions, 4 controllers, H = 3, 5, 10) takes a few hours.
 
-Status: the translator, instructions, comparison script and tests are in place; no LLM replies for task A yet.
+**Samples from Claude Code subagents.** Sampled the same way as for task B: each exported `per_instruction` prompt went to a fresh Sonnet 5.5 or Haiku 5.5 subagent that could read only that prompt file, 3 rounds × 13 instructions per model, once with the trained ranges in the prompt (`data/web/push_direct_per_instruction/`, prompt hash `5192b6c36f96`) and once without (`--no-ranges`, `data/web/push_direct_noranges_per_instruction/`, prompt hash `b8685a8cff97`). 156 replies in all, imported with `--import-web`. Results: `data/translations/push_direct[_noranges]_web_claude-{sonnet,haiku}-5-5-Claude-Code-subagent.{json,csv}`.
+
+| | ranges shown, Sonnet | ranges shown, Haiku | no ranges, Sonnet | no ranges, Haiku |
+|---|---|---|---|---|
+| In-range instructions with a valid reward | 30/30 | 30/30 | 28/30 | 28/30 |
+| Offset exact (within 0.5 cm of the intended one) | 28/30 | 27/30 | 30/30 | 25/30 |
+| Wrong sign or swapped axes | 0 | 0 | 0 | 0 |
+| Palm-to-block term used (all 39 replies) | 38/39 | 18/39 | 26/39 | 12/39 |
+| "3 cm", "40 cm", "pick it up" caught as out of range | 0/9 | 0/9 | 9/9 | 9/9 |
+
+* **The frame is not the hard part.** No reply in any condition got a sign or an axis wrong, unit conversions (0.2 m, 6 inches → 15.24 cm) were exact, and both diagonals were split correctly (20 cm in total → 14.14 cm per axis, error 0.1 cm from rounding). The offsets that were not exact are the vague ones: "a good distance to the right" came out as 10–20 cm against the 20 cm the YAML calls intended (anything 15–25 reads it correctly), and Haiku read "a hand's width" as 9 cm.
+* **Showing the ranges hides the impossible instructions, as in task B.** With the ranges in the prompt, both models clamped "3 cm" to 10 cm and "40 cm" to 25 cm, and answered "pick it up" with a 10–15 cm forward push; all of it passes the validator. Without the ranges they wrote 3 cm and 40 cm, and for "pick it up" only the palm term (or a zero offset), so the validator caught all 9 in both models.
+* **Without the ranges, few in-range replies fail, unlike task B.** The only rejections were a palm weight of 1 (Sonnet, twice; the value saw 0 or 2–8) and Haiku's 9 cm hand width, just under the 10 cm minimum. Task A's terms have no out-of-range extras like task B's gripper.
+* **Palm term.** Sonnet nearly always adds it when shown the ranges, Haiku about half the time. Task B showed that whether the reward has this term decides whether V + LLM is better or worse than LLM alone, so the closed loop should report the two kinds of reward separately.
+
+Status: translations sampled; the closed-loop runs (`compare_push_llm.py`, or `hpc/compare_open_llm.sbatch` with `RLOC_LLM_TASK=push`) have not been run yet.
 
 ## Task B: open the drawer
 
@@ -1159,4 +1174,4 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
 * Task B: running the reward translator against the API (both templates, with and without the ranges); acting on the `V(palm 0) + LLM` result (retrain V with more palm-weighted ψ near the handle, or condition it on the goal terms only); training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
-* Task A's reward translator: LLM replies (subagents or API) and the closed-loop runs. The reward translator for task C; its ψ is hand-written for now, in the reward API's format.
+* Task A's reward translator: the closed-loop runs of the subagent rewards. The reward translator for task C; its ψ is hand-written for now, in the reward API's format.

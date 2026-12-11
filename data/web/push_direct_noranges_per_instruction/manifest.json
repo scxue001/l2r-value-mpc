@@ -1,0 +1,39 @@
+{
+ "format": 1,
+ "task": "push",
+ "template": "direct",
+ "show_ranges": false,
+ "mode": "per_instruction",
+ "prompt_hash": "b8685a8cff97",
+ "ids": [
+  "left_15",
+  "right_20",
+  "away_15",
+  "toward_12",
+  "metres",
+  "inches",
+  "diag_parts",
+  "diag_total",
+  "hand_width",
+  "far_right",
+  "cm_3",
+  "cm_40",
+  "lift"
+ ],
+ "files": [
+  "away_15.md",
+  "cm_3.md",
+  "cm_40.md",
+  "diag_parts.md",
+  "diag_total.md",
+  "far_right.md",
+  "hand_width.md",
+  "inches.md",
+  "left_15.md",
+  "lift.md",
+  "metres.md",
+  "right_20.md",
+  "toward_12.md"
+ ],
+ "created": "2026-12-11T13:08:30"
+}
