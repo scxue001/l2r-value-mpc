@@ -618,7 +618,20 @@ A web chat allows no automatic retry, so imported samples are first tries (`retr
 | palm term used, over all ok replies | 37/39 | 24/37 |
 | "crack", "5 cm", "close": reply | fraction 0.5, ok (9/9) | fraction 0.5, ok (7/9); no reward for "close" (2/9, invalid: no code block, or an empty one) |
 
-Both models read the fractions correctly, including centimetres converted with the 22 cm travel. Agreement across the three rounds is mostly 2/3, because the weights vary while the fraction does not. For the three instructions outside the value's range, the prompt lists the allowed values, so the models clamp the fraction to the lowest allowed value, 0.5, instead of writing one outside it. The validator then marks those answers ok, since 0.5 is in the support. Only Haiku refused twice, for "close". So when the ranges are shown, the validator cannot catch these instructions: the translator still reports `ok` for a reward that opens the drawer 11 cm. `--no-ranges` exports would show whether the models leave the support when they are not told the limits. No episodes have been run with these rewards yet.
+Both models read the fractions correctly, including centimetres converted with the 22 cm travel. Agreement across the three rounds is mostly 2/3, because the weights vary while the fraction does not. For the three instructions outside the value's range, the prompt lists the allowed values, so the models clamp the fraction to the lowest allowed value, 0.5, instead of writing one outside it. The validator then marks those answers ok, since 0.5 is in the support. Only Haiku refused twice, for "close". So when the ranges are shown, the validator cannot catch these instructions: the translator still reports `ok` for a reward that opens the drawer 11 cm. No episodes have been run with these rewards yet.
+
+**Without the ranges.** The same subagent sampling was repeated on prompts exported with `--no-ranges` (`data/web/open_direct_noranges_per_instruction/`, prompt hash `b86abc5c0fef`). These prompts list the functions and their default weights but not the values the value was trained on. Results: `data/translations/open_direct_noranges_web_claude-{sonnet,haiku}-5-5-Claude-Code-subagent.{json,csv}`.
+
+| | Sonnet 5.5 (39 replies) | Haiku 5.5 (39 replies) |
+|---|---|---|
+| ten in-range instructions: ok | 1/30 | 6/30 |
+| fraction equals the intended one | 30/30 (modal 10/10) | 28/30 (modal 9/10: "most" → 0.75) |
+| gripper term used (not in the support) | 37/39 | 31/39 |
+| drawer weight outside 3-8 (all 10) | 27/39 | 1/39 |
+| palm term used | 38/39, weight 5 or 3 | 33/39, weight 5 |
+| "crack", "5 cm", "close" | out of support 9/9 (fraction 0.1-0.15, 0.23, 0) | out of support 9/9 (fraction 0.1, 0.23, 0) |
+
+Without the limits, both models write the fraction they mean, so every instruction outside the value's range is caught by the validator, where with the ranges shown none was. The cost is that the in-range instructions fail too, for reasons unrelated to the fraction: almost every reply adds `set_gripper_reward("closed")` to grasp the handle, and Sonnet raises the drawer weight to 10. The only ok replies are Sonnet's "15 cm" in round 3 and six Haiku replies ("halfway", "three quarters", "11 cm" twice, "most" twice); for the other instructions `compare_open_llm.py` has no ok reward to run. Showing the ranges therefore trades detection of impossible instructions for usable rewards on possible ones.
 
 **Evaluation.** `scripts/translate.py` draws 5 replies per instruction. Current Claude models take no temperature, so replies vary; the script reports how often they agree. It saves every request and reply to `data/translations/<task>_<template>_<model>.json`, plus a per-instruction `.csv` with the ok / out-of-support / invalid rates, the ok rate on the first try, agreement, the error of the drawer fraction and how often the palm term is used. Experiments read that file and never call the API. `scripts/compare_open_llm.py` runs each in-range instruction with four controllers:
 * `LLM`: the most common ok reward the LLM wrote;
