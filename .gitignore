@@ -12,6 +12,8 @@ results/**
 # task B, LLM-written rewards: per-cell and per-episode outcomes
 !results/open_llm/*/results.csv
 !results/open_llm/*/episodes.csv
+!results/open_llm_palm0/*/results.csv
+!results/open_llm_palm0/*/episodes.csv
 checkpoints/
 .DS_Store
 *.pdf

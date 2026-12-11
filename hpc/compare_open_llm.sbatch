@@ -19,6 +19,11 @@
 #   RLOC_LLM_EPISODES  episodes per instruction and cell [16]
 #   RLOC_LLM_CKPT      value checkpoint [compare.value_ckpt of the config: checkpoints/value_open.pt]
 #   RLOC_LLM_OUT       output folder [results/open_llm]; <out>/oracle/ and <out>/<file name>/
+#   RLOC_LLM_CONTROLLERS  controllers of the array tasks k>0 [LLM,V + LLM]
+#
+# Diagnostic: the value fed psi with the palm weight at 0 (stage cost unchanged), tasks 1..N only,
+# into its own folder so the main results stay as they are:
+#   RLOC_LLM_CONTROLLERS='V(palm 0) + LLM' RLOC_LLM_OUT=results/open_llm_palm0 sbatch --array=1-<N> ... hpc/compare_open_llm.sbatch
 #
 # List the cells and the --array range first, then submit (repo root):
 #   bash hpc/compare_open_llm.sbatch list
@@ -41,7 +46,7 @@ out=${RLOC_LLM_OUT:-results/open_llm}
 
 if [[ "${1:-}" == list ]]; then
   echo "0: oracle, V + oracle  (instructions from ${FILES[0]})"
-  for k in "${!FILES[@]}"; do echo "$(( k + 1 )): LLM, V + LLM  ${FILES[$k]}"; done
+  for k in "${!FILES[@]}"; do echo "$(( k + 1 )): ${RLOC_LLM_CONTROLLERS:-LLM,V + LLM}  ${FILES[$k]}"; done
   echo "submit with --array=0-${#FILES[@]}"
   exit 0
 fi
@@ -51,7 +56,7 @@ i=${SLURM_ARRAY_TASK_ID:?needs an array task (or run with "list")}
 if (( i == 0 )); then
   file=${FILES[0]}; controllers="oracle,V + oracle"; dest="$out/oracle"
 else
-  file=${FILES[$(( i - 1 ))]}; controllers="LLM,V + LLM"; dest="$out/$(basename "$file" .json)"
+  file=${FILES[$(( i - 1 ))]}; controllers="${RLOC_LLM_CONTROLLERS:-LLM,V + LLM}"; dest="$out/$(basename "$file" .json)"
 fi
 args=()
 [[ -n "${RLOC_LLM_CKPT:-}" ]] && args=(--ckpt "$RLOC_LLM_CKPT")

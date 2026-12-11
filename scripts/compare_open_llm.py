@@ -8,6 +8,10 @@ training range, runs:
   V + LLM      the same reward plus the learned terminal value (unchanged; no retraining)
   oracle       the hand-written goal-only reward with the intended drawer target
   V + oracle   the same plus the learned value
+  V(palm 0) + LLM   diagnostic: the LLM's reward in the planner's stage cost, but
+               the value sees the same psi with the palm_to_handle weight set
+               to 0.  Run only for rewards that have the palm term (for the
+               others it is V + LLM).  Not in the default --controllers.
 
 Instructions whose samples were never ok get no LLM rows; "invalid" and
 "out_of_support" rates are in the translation's .csv.
@@ -55,8 +59,23 @@ from rloc.llm.translate import modal_reading
 from rloc.runtime import atomic_save, setup_threads
 
 CONTROLLERS = ["LLM", "V + LLM", "oracle", "V + oracle"]
-PLANNER = {"LLM": "goal only", "oracle": "goal only", "V + LLM": "V + goal only", "V + oracle": "V + goal only"}
-COLORS = {"LLM": "tab:orange", "V + LLM": "tab:blue", "oracle": "tab:gray", "V + oracle": "tab:purple"}
+DIAGNOSTIC = ["V(palm 0) + LLM"]
+PLANNER = {"LLM": "goal only", "oracle": "goal only", "V + LLM": "V + goal only", "V + oracle": "V + goal only",
+           "V(palm 0) + LLM": "V + goal only"}
+COLORS = {"LLM": "tab:orange", "V + LLM": "tab:blue", "oracle": "tab:gray", "V + oracle": "tab:purple",
+          "V(palm 0) + LLM": "tab:cyan"}
+
+
+class ZeroTermValue:
+    """The value with one term of psi switched off: net(x, psi with that weight = 0)."""
+
+    def __init__(self, net, index: int):
+        self.net, self.index = net, index
+
+    def __call__(self, x, psi):
+        psi = psi.clone()
+        psi[..., self.index] = 0.0
+        return self.net(x, psi)
 
 
 def write_csv(rows: list[dict], path: Path) -> None:
@@ -70,7 +89,7 @@ def write_csv(rows: list[dict], path: Path) -> None:
 def plot(rows: list[dict], out: Path) -> None:
     horizons = sorted({r["H"] for r in rows})
     ids = list(dict.fromkeys(r["instruction"] for r in rows))
-    names = [c for c in CONTROLLERS if any(r["controller"] == c for r in rows)]
+    names = [c for c in CONTROLLERS + DIAGNOSTIC if any(r["controller"] == c for r in rows)]
     fig, axes = plt.subplots(len(horizons), 1, figsize=(max(6, 1.1 * len(ids)), 3.2 * len(horizons)), squeeze=False)
     width = 0.8 / max(1, len(names))
     for ax, H in zip(axes[:, 0], horizons):
@@ -107,9 +126,9 @@ def main():
     cfg = load_config(args.config)
     cc = cfg["compare"]
     names = [c.strip() for c in args.controllers.split(",")]
-    unknown = set(names) - set(CONTROLLERS)
+    unknown = set(names) - set(CONTROLLERS + DIAGNOSTIC)
     if unknown:
-        sys.exit(f"unknown controllers {sorted(unknown)}; choose from {CONTROLLERS}")
+        sys.exit(f"unknown controllers {sorted(unknown)}; choose from {CONTROLLERS + DIAGNOSTIC}")
     with open(args.translations) as f:
         tr = json.load(f)
     if tr["meta"]["task"] != "open":
@@ -138,6 +157,8 @@ def main():
         readings = {}
         if modal is not None:
             readings.update({"LLM": modal, "V + LLM": modal})
+            if modal.weights.get("palm_to_handle", 0) > 0:
+                readings["V(palm 0) + LLM"] = modal
         else:
             print(f"{e['id']}: no ok sample, LLM rows skipped")
         readings.update({"oracle": task.oracle(truth), "V + oracle": task.oracle(truth)})
@@ -152,6 +173,9 @@ def main():
         if not ckpt.exists():
             sys.exit(f"{ckpt} not found: train it with  python scripts/train_value_open.py")
         net = load_open_value(ckpt, plan, reward)
+    nets = {name: net for name in names}
+    if "V(palm 0) + LLM" in names:
+        nets["V(palm 0) + LLM"] = ZeroTermValue(net, reward.weight_index("palm_to_handle"))
 
     x0 = real.sample_start_states(n_ep, seeded(seed + 500))
     base_target = real.cfg.target_open
@@ -163,7 +187,7 @@ def main():
             for name, reading in readings.items():
                 t0 = time.perf_counter()
                 psi = task.psi(reading, n_ep)
-                ctrl = make_open_controller(cfg, plan, reward, PLANNER[name], H, net=net,
+                ctrl = make_open_controller(cfg, plan, reward, PLANNER[name], H, net=nets.get(name),
                                             knot_spacing=cc["knot_spacing"])
                 st = run_open_episodes(real, reward, ctrl, x0, psi, max_steps, stop_on_success=False)
                 on = (st.final_open - goal_m).abs() <= args.tol_cm / 100

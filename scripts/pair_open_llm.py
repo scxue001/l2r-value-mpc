@@ -14,8 +14,13 @@ For every translation file and H it prints, on --metric (on_target or success):
   * LLM against V + LLM, over all distinct rewards and over those with the palm term;
 as "a/n vs b/n (+only first / -only second, exact McNemar p)".
 
+With --palm0 DIR (the diagnostic run of hpc/compare_open_llm.sbatch, same
+sub-folders), it also compares "V(palm 0) + LLM" (the value fed psi with the
+palm weight at 0) with V + LLM and LLM, over the rewards with the palm term.
+
   python scripts/pair_open_llm.py
   python scripts/pair_open_llm.py --metric success
+  python scripts/pair_open_llm.py --palm0 results/open_llm_palm0
 
 Only the standard library: it runs anywhere the CSV files are.
 """
@@ -60,6 +65,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", default=str(ROOT / "results/open_llm"))
     ap.add_argument("--metric", default="on_target", choices=["on_target", "success", "grasped"])
+    ap.add_argument("--palm0", default=None, help="folder of the V(palm 0) + LLM run")
     args = ap.parse_args()
     base = Path(args.dir)
     _, oracle_ep = load(base / "oracle")
@@ -81,6 +87,14 @@ def main() -> None:
             if palm and len(palm) < len(distinct):
                 line += f" | palm term only: {compare('LLM', 'V + LLM', ep, ep, palm, H, args.metric)}"
             print(line)
+        extra = Path(args.palm0) / folder.name if args.palm0 else None
+        if extra and (extra / "episodes.csv").exists() and palm:
+            _, ep0 = load(extra)
+            ep.update(ep0)
+            for H in horizons:
+                print(f"  H={H:<3d} palm term only: V(palm 0) + LLM vs V + LLM "
+                      f"{compare('V(palm 0) + LLM', 'V + LLM', ep, ep, palm, H, args.metric)}"
+                      f" | vs LLM {compare('V(palm 0) + LLM', 'LLM', ep, ep, palm, H, args.metric)}")
 
 
 if __name__ == "__main__":

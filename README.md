@@ -668,6 +668,8 @@ The hand-written goal-only reward without the value (`oracle`) is on target in n
 * **The palm term makes the value hold the handle.** `V + oracle` never holds it, at any horizon. With Sonnet's rewards, `V + LLM` holds it in 84/144, 133/144 and 142/144 episodes at H = 3, 5 and 10, against 104, 101 and 106 for `LLM` alone.
 * **Without the ranges** only a few rewards survive the validator, and all but Haiku's "three quarters" are goal-only rewards. There the value matters: Sonnet's "15 cm" goes from 0/16 to 14/16 on target at H = 3. Haiku's "most" read as 0.75 instead of 0.8 still ends within 3 cm (16.5–16.9 cm against 17.6).
 
+**Where `V + LLM` falls short** (from the episodes above, rewards with the palm term). When the hand ends up holding the handle, `V + LLM` is on target about as often as `LLM` (0.65 against 0.87 at H = 3, 0.87 against 0.97 at H = 5). When it never holds it, `V + LLM` is on target in 0.28 at H = 3 (mean shortfall 8.3 cm) and 0.52 at H = 5 (7.3 cm), where `LLM` stays at 0.86–1.00 either way. Of Sonnet's 71 such episodes at H = 3, 27 open less than 10% of the target: the hand stays by the handle and never pulls. About 35 stop at 80–90%. `V + oracle` does not stall like this. A possible cause is that the value is wrong for ψ with the palm term at states where the hand is near the handle but not holding it: half of its training ψ have the palm weight at 0, and grasping states come only from the demonstrations. The diagnostic controller `V(palm 0) + LLM` tests this. It keeps the LLM's reward as the planner's stage cost but gives the value the same ψ with the palm weight at 0, which is ψ the value has seen more often. If the stalls go away, the value's palm-conditioned part is to blame; if they stay, the interaction of the palm stage cost with the value is. It has not been run yet.
+
 So in this setting the LLM can write a reward that makes the value unnecessary, by adding the same term L2R adds; the value pays off when the LLM writes the goal alone. A reward that both adds the palm term and uses the value opens the drawer less far than either alone at H ≤ 5.
 
 ## Task C: put the block in the drawer
@@ -903,6 +905,14 @@ The paired counts in [Rewards written by an LLM](#rewards-written-by-an-llm) com
 .venv/bin/python scripts/pair_open_llm.py                 # on target; --metric success or grasped
 ```
 
+The diagnostic `V(palm 0) + LLM` (the value fed ψ with the palm weight at 0) runs only on rewards with the palm term, into its own folder. Only array tasks whose file has such a reward have work, so with the four subagent files that is tasks 1, 3 and 4 (`list` shows the order):
+
+```bash
+RLOC_LLM_CONTROLLERS='V(palm 0) + LLM' RLOC_LLM_OUT=results/open_llm_palm0 bash hpc/compare_open_llm.sbatch list
+RLOC_LLM_CONTROLLERS='V(palm 0) + LLM' RLOC_LLM_OUT=results/open_llm_palm0 sbatch --array=1,3,4 -A <account> -p <partition> hpc/compare_open_llm.sbatch
+.venv/bin/python scripts/pair_open_llm.py --palm0 results/open_llm_palm0
+```
+
 * Task B settings live in `configs/panda_drawer_open.yaml`. `compare_open.py` runs goal only, L2R, staged shaping (hand-written stage logic: reach the handle, close on it, then let the drawer term pull) and the two "V + …" controllers; `--merge DIR...` combines partial runs as for task A. `run_open.py` and `compare_open.py` take `--require-grasp` to also require the handle held; `--trace` saves the trajectories and controls.
 
 Task C (Panda):
@@ -1113,6 +1123,6 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 ## Not done yet
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
-* Task B: running the reward translator against the API (both templates, with and without the ranges); why `V + LLM` stops short of the target when the LLM's reward has the palm term; training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
+* Task B: running the reward translator against the API (both templates, with and without the ranges); running the `V(palm 0) + LLM` diagnostic, to see why `V + LLM` stops short of the target when the LLM's reward has the palm term; training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
 * The reward translator for task A (the target as an offset from the block, checked against the 10–25 cm range and the table box) and task C. Their ψ is hand-written for now, in the reward API's format.
