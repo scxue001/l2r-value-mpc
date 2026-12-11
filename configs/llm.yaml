@@ -1,0 +1,56 @@
+# Models for the reward translator (scripts/translate.py --llm <profile>).
+#
+# provider     anthropic (Messages API) | openai (Chat Completions API: OpenAI or any
+#              server that speaks it, at base_url)
+# model        the provider's model name
+# base_url     API endpoint (default: the provider's own)
+# api_key_env  environment variable that holds the API key (default: the SDK's own:
+#              ANTHROPIC_API_KEY or an `ant auth login` profile; OPENAI_API_KEY)
+# effort       anthropic: output_config.effort; openai: reasoning_effort; null = not sent
+# fallbacks    anthropic only: server-side refusal fallbacks (the reply records which
+#              model answered); --no-fallbacks turns them off
+# max_tokens   output limit (openai: sent as max_completion_tokens); null = not sent
+# params       extra request arguments, passed as they are (provider-specific)
+#
+# Every field can be overridden on the command line (--provider, --model, --base-url,
+# --api-key-env, --effort, --fallbacks / --no-fallbacks, --max-tokens).
+
+default: opus
+
+profiles:
+  opus:
+    provider: anthropic
+    model: claude-opus-5-5
+    effort: medium
+    fallbacks: true
+  sonnet:
+    provider: anthropic
+    model: claude-sonnet-5-5
+    effort: medium
+    fallbacks: true
+  haiku:
+    provider: anthropic
+    model: claude-haiku-5-5
+    effort: medium
+    fallbacks: true
+
+  # OpenAI-compatible APIs: replace <model name> with a model your provider serves.
+  openai:
+    provider: openai
+    model: <model name>
+    api_key_env: OPENAI_API_KEY
+    effort: null
+  gemini:
+    provider: openai
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    model: <model name>
+    api_key_env: GEMINI_API_KEY
+    effort: null
+  local:  # vLLM, Ollama, LM Studio, ... (Ollama: http://localhost:11434/v1)
+    provider: openai
+    base_url: http://localhost:8000/v1
+    model: <model name>
+    api_key_env: LOCAL_LLM_API_KEY
+    effort: null
+    max_tokens: null
+    params: {max_tokens: 4096}  # older servers want max_tokens, not max_completion_tokens

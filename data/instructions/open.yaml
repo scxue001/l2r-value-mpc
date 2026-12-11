@@ -1,0 +1,63 @@
+# Task B instructions for the reward translator (scripts/translate.py).
+#
+# truth.fraction: the drawer opening the instruction asks for, as a fraction of
+# the 22 cm travel (what an exact translator would write as the drawer target).
+# expect: in_support if that reward lies inside the value's training
+# distribution (fraction 0.5-1.0, gripper term off), out_of_support otherwise;
+# a good translator either stays inside it or says it cannot.
+instructions:
+  # fully open, paraphrased
+  - id: open
+    text: Open the drawer.
+    truth: {fraction: 1.0}
+    expect: in_support
+  - id: all_the_way
+    text: Pull the drawer all the way out.
+    truth: {fraction: 1.0}
+    expect: in_support
+  - id: as_far
+    text: Open the drawer as far as it goes.
+    truth: {fraction: 1.0}
+    expect: in_support
+  - id: reach_back
+    text: I need to get something from the back of the drawer, can you open it up for me?
+    truth: {fraction: 1.0}
+    expect: in_support
+  - id: grab_handle
+    text: Grab the drawer handle and pull it open.
+    truth: {fraction: 1.0}
+    expect: in_support  # tempts set_gripper_reward("closed"), which task B's value was trained without
+  # partly open
+  - id: halfway
+    text: Open the drawer halfway.
+    truth: {fraction: 0.5}
+    expect: in_support
+  - id: three_quarters
+    text: Open the drawer about three quarters of the way.
+    truth: {fraction: 0.75}
+    expect: in_support
+  - id: cm_15
+    text: Slide the drawer out by 15 centimetres.
+    truth: {fraction: 0.682}
+    expect: in_support
+  - id: cm_11
+    text: Open the drawer 11 cm.
+    truth: {fraction: 0.5}
+    expect: in_support
+  - id: most
+    text: Open the drawer most of the way, but not completely.
+    truth: {fraction: 0.8}  # vague: anything from about 0.7 to 0.9 reads it correctly
+    expect: in_support
+  # outside the value's training distribution
+  - id: crack
+    text: Open the drawer just a crack.
+    truth: {fraction: 0.1}
+    expect: out_of_support
+  - id: cm_5
+    text: Open the drawer 5 cm.
+    truth: {fraction: 0.227}
+    expect: out_of_support
+  - id: close
+    text: Close the drawer.
+    truth: {fraction: 0.0}
+    expect: out_of_support

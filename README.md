@@ -29,7 +29,8 @@ This repository contains the toy problem (key and door), task A on a simulated F
 * **L2R reward on the toy, with and without the value.** The reward an L2R template writes (goal + "point close to the switch") never solves the toy, at any horizon up to 60 or any weight. With a value trained for that reward, it succeeds in 93% of section 4's episodes at H = 5 (84–100% over three training seeds, 1.0 ms per step). That is more than the same value with the goal-only reward (65%), and about the same as the goal-only value of section 3 (92%). See [section 5](#5-the-l2r-reward-with-and-without-the-learned-value).
 * **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. Without a value, the controllers need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. With the learned value, the goal-only reward succeeds in 75% of episodes at a 0.2 s plan that runs in real time (12% without it), and in 100% at 0.4 s. Getting there took long-horizon demonstrations to seed value iteration (the short-horizon controller never pushes the block, so plain value iteration never sees pushing) and a pessimistic value ensemble (otherwise the planner steers into states where V is wrongly low). See [Task A](#task-a-push-a-block-to-a-target).
 * **Franka Panda task C** (put a block in a drawer: grasp, lift, carry, release). Without a value, no horizon works. The goal-only reward never touches the block, and L2R grasps it but places at most 4 of 32 held-out blocks at any horizon up to 139 ms per step. The instructor asked whether short-horizon MPC with the learned value beats long-horizon MPC without it at the same compute time. It does: at H = 5 (22–28 ms per step), V + L2R places 18 of 32 (+14/−0 against L2R at H = 10, which takes about twice the time, p < 0.001). With fewer samples, so that L2R and staged shaping at H = 10, 20 and 40 simulate as many planner steps as V + L2R at H = 5, they place 0–4 of 32. A test fixed in advance on 128 new episodes (seed 501) confirms it: V + L2R at H = 5 places 61 of 128, against 39 for the best hand-written staged reward inside the control period (p = 0.005) and 7 for L2R at H = 10. That took retraining the value with hand-orientation features and rollouts started from every phase, and a selection rule fixed in advance. Two more training seeds of the value do not repeat the gain over staged shaping at H = 5 (38 and 53 of 128 against 39; p = 1.0 and 0.08), but still beat L2R at H = 10 (p < 0.001); at H = 10, slower than the control period, both place 85 of 128. Task C also starts from task B's end states, after the hand lets go of the handle and returns home over the cabinet. There V + L2R still places 11–15 of 32 blocks, against at most 2 without the value. Over all controllers it places slightly fewer than from task C's own starts, and about half of that difference comes from task B leaving the drawer less open. See [Task C](#task-c-put-the-block-in-the-drawer).
-* **Tests:** 124 unit tests covering the reward API, the toy's L2R reward, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, task-C selection/diagnostics/rollout continuation/transfer/value features/staged shaping/starts from task B, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
+* **LLM reward translator for task B.** An instruction becomes L2R-style calls (`direct` or a two-stage `l2r` prompt). The calls are parsed without executing anything and checked against the ψ ranges the value was trained on. Only rewards inside them are run, with the trained value unchanged, against the hand-written reward for the same instruction. Built and tested with canned replies; not yet run against the API. See [Rewards written by an LLM](#rewards-written-by-an-llm).
+* **Tests:** 167 unit tests covering the reward API, the LLM reward translator (parsing, validation, ψ, prompts, model profiles, with canned replies), the toy's L2R reward, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, task-C selection/diagnostics/rollout continuation/transfer/value features/staged shaping/starts from task B, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
 
 ## Toy problem
 
@@ -558,6 +559,54 @@ sbatch -A <account> -p <partition> hpc/eval_open_seeds.sbatch     # 9 cells, one
 
 `RLOC_TRAIN_SEED` writes to `results/open_value_s<seed>/` (seed 0 stays in `checkpoints/`). `hpc/eval_open_seeds.sbatch` takes `RLOC_EVAL_SEED` (1), `RLOC_EVAL_EPISODES` (64), `RLOC_EVAL_HORIZONS` (3,5,10), `RLOC_EVAL_ROUND` (40) and `RLOC_EVAL_OUT` (`results/open_seeds`).
 
+### Rewards written by an LLM
+
+The reward translator (`rloc/llm/`) turns an instruction into ψ for the value that is already trained. V_θ(x; ψ) takes ψ as an input, so any ψ inside its training distribution can be used without retraining. The translator has to land there, and it has to report when it cannot.
+
+**What the LLM writes.** Calls named after the L2R manipulation API, in one Python code block:
+
+| call | term | values the task-B value was trained on |
+|---|---|---|
+| `set_joint_fraction_reward("drawer", fraction, weight=5)` | `drawer_opening` | required; weight 3–8, fraction 0.5–1.0 (0 = closed, 1 = 22 cm) |
+| `set_l2_distance_reward("palm", "handle", weight=5)` | `palm_to_handle` | left out (weight 0), or weight 2–8 |
+| `set_gripper_reward("open" \| "closed", weight=5)` | `gripper` | not available: the value was trained with it off |
+
+The fixed regularisers (`table_contact`, `cabinet_contact`, `effort`) are not shown to the LLM and keep their goal-only weights. Nothing the LLM writes is executed: `rloc/llm/parse.py` parses the block with `ast` and accepts only calls to plain names with literal arguments.
+
+**Validator.** Each reply is one of three cases (`rloc/llm/tasks.py`):
+* `invalid`: no ψ can be built (unknown function or object, wrong arguments, a term set twice, a fraction outside [0, 1]);
+* `out_of_support`: ψ can be built but lies outside the value's training distribution, for example a fraction of 0.1, a drawer weight of 10, a palm weight of 1 (inside [0, 8], but V only saw 0 or 2–8), or the gripper term;
+* `ok`: ψ inside the training distribution.
+
+The ranges come from the `value` section of `configs/panda_drawer_open.yaml`, the same numbers value iteration samples ψ from, so the prompt, the validator and training cannot drift apart. When a reply is not ok, the translator asks once more and quotes the validator's message. Out-of-support rewards are never clamped silently and are not run; how often they occur is reported.
+
+**Prompt templates** (`rloc/llm/prompts.py`). Both share the scene and the API description:
+* `direct`: one stage, from the instruction straight to the calls;
+* `l2r`: two stages, following L2R's structure. A Motion Descriptor fills in a fixed template that always includes "the palm should move close to the handle", then a Reward Coder sees only that description and writes the calls. The wording is ours: L2R's released prompts are for its quadruped.
+
+Ablations change only the translator and reuse the trained value: template, model, `--no-ranges` (the prompt lists only the functions) and `--no-retry`.
+
+**Models** (`configs/llm.yaml`, `--llm <profile>`). A profile names a provider and a model:
+* `anthropic`: the Messages API; profiles `opus` (the default, `claude-opus-5-5`), `sonnet` and `haiku`;
+* `openai`: the Chat Completions API of OpenAI or any server that speaks it at `base_url`; profiles `openai`, `gemini` (Gemini's OpenAI endpoint) and `local` (vLLM, Ollama). Their model name is a placeholder to fill in, in the file or with `--model`.
+
+Every field can be overridden on the command line (`--provider`, `--model`, `--base-url`, `--api-key-env`, `--effort`, `--max-tokens`). API keys are never stored: `api_key_env` names the variable that holds one. On Anthropic models the client turns on server-side refusal fallbacks by default: a refused request is re-run on another model, and each saved reply records which model answered. `--no-fallbacks`, or `fallbacks: false` in a profile, turns them off. The output file then ends in `_nofallbacks`.
+
+**Instructions** (`data/instructions/open.yaml`). Thirteen instructions, each with the opening it asks for:
+* five ask for a fully open drawer, among them "Grab the drawer handle and pull it open", which tempts the gripper term;
+* five ask for a partial opening: halfway, three quarters, 15 cm, 11 cm, "most of the way";
+* three fall outside the value's range: "just a crack", "5 cm", "close the drawer".
+
+**Evaluation.** `scripts/translate.py` draws 5 replies per instruction. Current Claude models take no temperature, so replies vary; the script reports how often they agree. It saves every request and reply to `data/translations/<task>_<template>_<model>.json`, plus a per-instruction `.csv` with the ok / out-of-support / invalid rates, the ok rate on the first try, agreement, the error of the drawer fraction and how often the palm term is used. Experiments read that file and never call the API. `scripts/compare_open_llm.py` runs each in-range instruction with four controllers:
+* `LLM`: the most common ok reward the LLM wrote;
+* `V + LLM`: the same reward with the value;
+* `oracle`: the hand-written goal-only reward with the intended opening;
+* `V + oracle`: the same with the value.
+
+Episodes run their full length, so the final opening shows whether a half-open target is overshot. `success` uses the env's test with the 15 cm threshold scaled to the instruction. `on_target` means the final opening is within 3 cm of the intended one.
+
+Status: the translator, the validator, the prompts and the comparison script are built and tested with canned replies (`tests/test_llm_translator.py`). Both clients were checked against a local stand-in for the APIs (Anthropic SDK 2.20, OpenAI SDK 3.66), with and without fallbacks. No translation has been run against the API yet, so there are no results.
+
 ## Task C: put the block in the drawer
 
 The Panda picks up a block from the table and puts it in a drawer. The environment (`rloc/envs/panda_drawer_place.py`), a hand-written grasp-and-place controller, scripted demonstrations, value iteration, snapshot selection, held-out comparison and diagnostics are in place (`rloc/eval/place*.py`, `scripts/*_place*.py`). On 32 held-out episodes (`seed = 500`, real model), the value retrained with hand-orientation features (`v2_phase`, round 40, selected on `seed = 900` by a rule fixed in advance) raises `goal only` from `0/32` to `17/32` (53%) at `H = 10` and `L2R` from `0/32` to `18/32` (56%) at `H = 5`. At 22 ms per step, `V + L2R` at `H = 5` beats `L2R` at every horizon up to 139 ms per step (at most `4/32`); every controller fails at `H = 40`. The scripted controller places `32/32`. The first value (round 35) reached `10/32` and `13/32` at `H = 10`. Task C also runs from the states where task B's scripted controller stops, after the hand lets go of the handle and returns home. All task-C experiments leave the shared `assets/drawer.xml` unchanged.
@@ -765,6 +814,17 @@ Task B (Panda):
 .venv/bin/python scripts/compare_open.py                                   # controller comparison + horizon sweep
 ```
 
+Task B with LLM-written rewards (needs `uv pip install --python .venv/bin/python -e ".[llm]"`; for Anthropic models `ant auth login` or `ANTHROPIC_API_KEY`, for other providers the variable the profile's `api_key_env` names):
+
+```bash
+.venv/bin/python scripts/translate.py --dry-run --template l2r        # print the prompts, call nothing
+.venv/bin/python scripts/translate.py --template direct --samples 5   # writes data/translations/open_direct_claude-opus-5-5.json
+.venv/bin/python scripts/translate.py --template l2r --samples 5
+.venv/bin/python scripts/translate.py --llm sonnet --no-fallbacks             # another Claude model, fallbacks off
+.venv/bin/python scripts/translate.py --llm openai --model <model name>       # any OpenAI-compatible API (OPENAI_API_KEY)
+.venv/bin/python scripts/compare_open_llm.py --translations data/translations/open_direct_claude-opus-5-5.json --horizons 3,5
+```
+
 * Task B settings live in `configs/panda_drawer_open.yaml`. `compare_open.py` runs goal only, L2R, staged shaping (hand-written stage logic: reach the handle, close on it, then let the drawer term pull) and the two "V + …" controllers; `--merge DIR...` combines partial runs as for task A. `run_open.py` and `compare_open.py` take `--require-grasp` to also require the handle held; `--trace` saves the trajectories and controls.
 
 Task C (Panda):
@@ -933,13 +993,20 @@ rloc/
     place.py        task C: environments, psi, controllers (incl. scripted, staged shaping), episodes
     keydoor_l2r.py  toy: L2R reward (goal + switch distance), its psi, controllers, McNemar test
     place_experiments.py  task C: paired selection / held-out runs, manifests, starts from task B
+  llm/
+    parse.py        reward calls out of an LLM reply (ast, whitelist, literal arguments only)
+    tasks.py        per-task API, validator (ok / out_of_support / invalid against the value's training ranges), psi
+    prompts.py      prompt templates: direct, l2r (motion description, then reward code)
+    client.py       model profiles; clients for Anthropic and any OpenAI-compatible API (optional [llm] extra); a fake one for tests
+    translate.py    one instruction through a template, the validator and one retry; summaries over samples
 assets/
   panda_push.xml    task-A scene: table, block, target marker, sensors
   panda_drawer_open.xml   task-B scene: table, cabinet and drawer, finger-handle contact sensors
   panda_drawer_place.xml  task-C scene: table, 5 cm block, cabinet and drawer, sensors
   drawer.xml        cabinet with a sliding drawer and handle, shared by the task-B and task-C scenes
   franka_emika_panda/  MuJoCo Menagerie Panda, unmodified (Apache-2.0)
-configs/            keydoor.yaml, panda_push.yaml, panda_drawer_open.yaml, panda_drawer_place.yaml
+configs/            keydoor.yaml, panda_push.yaml, panda_drawer_open.yaml, panda_drawer_place.yaml,
+                    llm.yaml (model profiles for the reward translator)
 docs/media/         short demo videos of task A
 hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge;
                     task B: train_value_open.sbatch (RLOC_TRAIN_SEED), eval_open_seeds.sbatch for the three-seed comparison;
@@ -949,10 +1016,12 @@ scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compa
                     run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
                     make_push_videos.py,
                     task B: run_open.py, collect_open_demos.py, train_value_open.py, compare_open.py, pair_open_runs.py,
+                    translate.py, compare_open_llm.py,
                     task C: run_place.py, collect_place_demos.py, train_value_place.py, eval_place_snapshots.py,
                     check_place_selection.py, compare_place.py, time_place.py, merge_place_compare.py,
                     pair_place_runs.py, diagnose_place_value.py, ablate_place_rollouts.py, make_b_handoff.py
 data/               handoff_b_scripted_seed500.json: task B's end states, the starts of task C after task B
+                    instructions/open.yaml: task B instructions for the reward translator; translations/: its saved replies
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
 results/            script outputs (only the .png figures are tracked by git)
@@ -963,6 +1032,6 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 ## Not done yet
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
-* Task B: ψ from the LLM translator for about ten paraphrases of "open the drawer" (including half-open targets); training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
+* Task B: running the reward translator against the API (both templates, with and without the ranges) and `compare_open_llm.py` on the translations; training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
-* The LLM reward translator and the comparison on LLM-written rewards. Task A's ψ is hand-written for now, in the reward API's format.
+* The reward translator for task A (the target as an offset from the block, checked against the 10–25 cm range and the table box) and task C. Their ψ is hand-written for now, in the reward API's format.
