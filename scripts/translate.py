@@ -31,6 +31,15 @@ Usage:
 
 Needs  pip install -e '.[llm]'  and credentials: for Anthropic  ant auth login  (or set
 ANTHROPIC_API_KEY); for other providers the variable the profile's api_key_env names.
+
+Without an API: a web chat UI (rloc/llm/web.py)
+  python scripts/translate.py --export-web                    # writes data/web/open_direct_per_instruction/
+  #   paste each <id>.md into a fresh chat; collect one round of replies (each starts
+  #   with "## <id>") in one file, replies/round1.md; another round of fresh chats
+  #   is replies/round2.md, and so on: one file = one sample
+  python scripts/translate.py --import-web data/web/open_direct_per_instruction --model "<model the UI showed>"
+  --web-mode batch exports all instructions in one prompt (a different condition: the model
+  sees them together).  Only the direct template; imported samples are first tries (no retry).
 """
 
 from __future__ import annotations
@@ -54,16 +63,98 @@ from rloc.llm import prompts
 from rloc.llm.client import load_profile, make_client
 from rloc.llm.tasks import make_task
 from rloc.llm.translate import summarize, translate
+from rloc.llm.web import MODES, check_manifest, export_web, import_web
 
 CONFIGS = {"open": "configs/panda_drawer_open.yaml"}
 
 
 def default_out(args, profile) -> Path:
-    model = re.sub(r"[^A-Za-z0-9.\-]+", "-", profile.model).strip("-")
+    model = slug(profile.model)
     parts = [args.task, args.template] + (["noranges"] if not args.ranges else []) + \
             (["noretry"] if not args.retry else []) + [model] + \
             (["nofallbacks"] if profile.provider == "anthropic" and not profile.fallbacks else [])
     return ROOT / "data/translations" / ("_".join(parts) + ".json")
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9.\-]+", "-", text).strip("-")
+
+
+def print_summary(entry: dict) -> None:
+    s = summarize(entry)
+    print(f"{entry['id']:15s} ok {s['ok']:.2f} (first try {s['ok_first_try']:.2f})  out {s['out_of_support']:.2f}  "
+          f"invalid {s['invalid']:.2f}  agree {s['agreement']:.2f}  fraction {s['modal_fraction']}  "
+          f"(truth {s['truth_fraction']}, expect {entry.get('expect', '')}, {s['samples']} samples)", flush=True)
+
+
+def save_translations(meta: dict, entries: list[dict], out: Path) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w") as f:
+        json.dump({"meta": meta, "entries": entries}, f, indent=1)
+
+
+def run_export(args, task, items: list[dict]) -> None:
+    mode = args.web_mode
+    d = Path(args.export_web) if args.export_web else \
+        ROOT / "data/web" / f"{args.task}_{args.template}{'' if args.ranges else '_noranges'}_{mode}"
+    try:
+        files, manifest = export_web(task, items, mode, args.template, args.ranges,
+                                     created=datetime.datetime.now().isoformat(timespec="seconds"))
+    except ValueError as e:
+        sys.exit(str(e))
+    old = d / "manifest.json"
+    replies = sorted((d / "replies").glob("*.md"))
+    if old.exists() and replies and json.loads(old.read_text())["prompt_hash"] != manifest["prompt_hash"] \
+            and not args.force:
+        sys.exit(f"{d} holds replies to a different prompt; export elsewhere (--export-web DIR) or pass --force")
+    (d / "replies").mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (d / name).write_text(text)
+    old.write_text(json.dumps(manifest, indent=1) + "\n")
+    print(f"wrote {len(files)} prompt file(s) and manifest.json to {d}")
+    print("paste each prompt into a fresh chat; save one round of replies (each starts with '## <id>') as "
+          f"{d / 'replies'}/<round>.md, then run --import-web {d} --model \"<model the UI showed>\"")
+
+
+def run_import(args, task, items: list[dict]) -> None:
+    d = Path(args.import_web)
+    manifest = json.loads((d / "manifest.json").read_text())
+    if manifest["task"] != args.task:
+        sys.exit(f"{d} was exported for task {manifest['task']!r}; pass --task {manifest['task']}")
+    unknown = [i for i in manifest["ids"] if i not in {it["id"] for it in items}]
+    if unknown:
+        sys.exit(f"instruction ids of the export are not in the instruction file: {unknown}")
+    problem = check_manifest(task, items, manifest)
+    if problem:
+        if not args.force:
+            sys.exit(f"{problem}; pass --force to import anyway (recorded in the output)")
+        print(f"warning: {problem}")
+    if not args.model:
+        sys.exit("--model: name the model that answered, as the web UI showed it")
+    paths = [Path(p) for p in args.replies] if args.replies else sorted((d / "replies").glob("*.md"))
+    if not paths:
+        sys.exit(f"no reply files: save them as {d / 'replies'}/<round>.md or pass --replies")
+    entries, problems = import_web(task, items, manifest, {p.name: p.read_text() for p in paths}, args.model)
+    for msg in problems:
+        print(f"note: {msg}")
+    if not entries:
+        sys.exit("no answers found: every reply must start with a line '## <id>'")
+    meta = {"task": args.task, "template": manifest["template"], "show_ranges": manifest["show_ranges"],
+            "retry": False, "samples": len(paths), "model": args.model,
+            "llm": {"provider": "web", "model": args.model, "mode": manifest["mode"]},
+            "source": "web", "mode": manifest["mode"], "prompt_hash": manifest["prompt_hash"],
+            "prompt_changed_since_export": problem, "system_prompts": prompts.systems(task, "direct", manifest["show_ranges"]),
+            "export_dir": str(d), "exported": manifest.get("created", ""), "reply_files": [p.name for p in paths],
+            "import_problems": problems, "config": str(args.config or CONFIGS[args.task]),
+            "created": datetime.datetime.now().isoformat(timespec="seconds")}
+    parts = [args.task, manifest["template"]] + ([] if manifest["show_ranges"] else ["noranges"]) + \
+            ["web", slug(args.model)] + (["batch"] if manifest["mode"] == "batch" else [])
+    out = Path(args.out) if args.out else ROOT / "data/translations" / ("_".join(parts) + ".json")
+    save_translations(meta, entries, out)
+    for e in entries:
+        print_summary(e)
+    write_summary(entries, out.with_suffix(".csv"))
+    print(f"wrote {out} and {out.with_suffix('.csv').name}")
 
 
 def write_summary(entries: list[dict], path: Path) -> list[dict]:
@@ -102,18 +193,34 @@ def main():
                     help="Anthropic server-side refusal fallbacks (default: the profile's setting)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--dry-run", action="store_true", help="print the prompts for the first instruction and stop")
+    web = ap.add_argument_group("web chat UI instead of the API")
+    web.add_argument("--export-web", nargs="?", const="", default=None, metavar="DIR",
+                     help="write the prompts as Markdown (default DIR: data/web/<task>_<template>[_noranges]_<mode>)")
+    web.add_argument("--web-mode", default="per_instruction", choices=MODES,
+                     help="per_instruction: one prompt per fresh chat; batch: all instructions in one prompt")
+    web.add_argument("--import-web", default=None, metavar="DIR",
+                     help="read the replies of an export (DIR/replies/*.md, one file per sample); needs --model")
+    web.add_argument("--replies", nargs="+", default=None, help="reply files instead of DIR/replies/*.md")
+    web.add_argument("--force", action="store_true",
+                     help="import although the prompts changed since the export / export over other replies")
     args = ap.parse_args()
+    if args.export_web is not None and args.import_web is not None:
+        sys.exit("--export-web and --import-web are separate steps")
 
     cfg = load_config(args.config or ROOT / CONFIGS[args.task])
     task = make_task(args.task, cfg)
     with open(args.instructions or ROOT / f"data/instructions/{args.task}.yaml") as f:
         items = yaml.safe_load(f)["instructions"]
+    if args.import_web is not None:
+        return run_import(args, task, items)
     if args.only:
         keep = {s.strip() for s in args.only.split(",")}
         missing = keep - {it["id"] for it in items}
         if missing:
             sys.exit(f"unknown instruction ids: {sorted(missing)}")
         items = [it for it in items if it["id"] in keep]
+    if args.export_web is not None:
+        return run_export(args, task, items)
     sys_prompts = prompts.systems(task, args.template, args.ranges)
 
     if args.dry_run:
@@ -151,12 +258,8 @@ def main():
                    for _ in range(args.samples)]
         entries.append({"id": it["id"], "text": it["text"], "truth": it.get("truth", {}),
                         "expect": it.get("expect", ""), "samples": samples})
-        s = summarize(entries[-1])
-        print(f"{it['id']:15s} ok {s['ok']:.2f} (first try {s['ok_first_try']:.2f})  out {s['out_of_support']:.2f}  "
-              f"invalid {s['invalid']:.2f}  agree {s['agreement']:.2f}  fraction {s['modal_fraction']}  "
-              f"(truth {s['truth_fraction']}, expect {it.get('expect', '')})", flush=True)
-        with open(out, "w") as f:  # after every instruction, so an interrupted run keeps what it has
-            json.dump({"meta": meta, "entries": entries}, f, indent=1)
+        print_summary(entries[-1])
+        save_translations(meta, entries, out)  # after every instruction, so an interrupted run keeps what it has
     write_summary(entries, out.with_suffix(".csv"))
     print(f"wrote {out} and {out.with_suffix('.csv').name}")
 

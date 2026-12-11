@@ -212,3 +212,114 @@ def test_missing_api_key_env(monkeypatch):
     monkeypatch.delenv("RLOC_TEST_KEY", raising=False)
     with pytest.raises(RuntimeError, match="RLOC_TEST_KEY"):
         ModelProfile(provider="openai", model="m", api_key_env="RLOC_TEST_KEY").api_key()
+
+
+# -- web chat UI: export / import -------------------------------------------------- #
+@pytest.fixture(scope="module")
+def items():
+    import yaml
+
+    with open(ROOT / "data/instructions/open.yaml") as f:
+        return yaml.safe_load(f)["instructions"]
+
+
+def test_export_holds_no_ground_truth(task, items):
+    from rloc.llm.web import export_web
+
+    for mode in ("per_instruction", "batch"):
+        files, manifest = export_web(task, items, mode)
+        text = "\n".join(files.values())
+        for leak in ("truth", "expect", "0.682", "0.227", "tempts", "in_support"):
+            assert leak not in text, (mode, leak)
+        assert manifest["ids"] == [it["id"] for it in items]
+    files, _ = export_web(task, items, "per_instruction")
+    assert sorted(files) == sorted(f"{it['id']}.md" for it in items)
+    halfway = files["halfway.md"]
+    assert "Open the drawer halfway." in halfway and "## halfway" in halfway
+    assert "Open the drawer just a crack." not in halfway  # one instruction per chat
+    files, _ = export_web(task, items, "batch")
+    assert list(files) == ["prompt.md"] and all(it["text"] in files["prompt.md"] for it in items)
+
+
+def test_export_only_direct(task, items):
+    from rloc.llm.web import export_web
+
+    with pytest.raises(ValueError, match="direct"):
+        export_web(task, items, template="l2r")
+
+
+def test_manifest_detects_prompt_change(task, items):
+    from rloc.llm.web import check_manifest, export_web
+
+    _, manifest = export_web(task, items)
+    assert check_manifest(task, items, manifest) is None
+    changed = [dict(it, text=it["text"] + " Now.") if it["id"] == "open" else it for it in items]
+    assert "changed" in check_manifest(task, changed, manifest)
+    _, no_ranges = export_web(task, items, show_ranges=False)
+    assert no_ranges["prompt_hash"] != manifest["prompt_hash"]
+
+
+def test_split_replies():
+    from rloc.llm.web import split_replies
+
+    text = ("Intro text.\n## a\n```python\nf(1)\n```\n### `b`\nnote\n## Notes\n```python\n## a\nf(2)\n```\n"
+            "## c\nx\n## c\ny\n## zzz\n")
+    sections, twice, absent = split_replies(text, ["a", "b", "c", "d"])
+    assert sections["a"].endswith("f(1)\n```")
+    assert "## Notes" in sections["b"] and "f(2)" in sections["b"]  # a heading inside a code block is not a section
+    assert twice == ["c"] and "c" not in sections
+    assert absent == ["d"]
+
+
+def test_import_matches_api_format(task, items):
+    from rloc.llm.web import export_web, import_web
+
+    _, manifest = export_web(task, items)
+    r1 = block('set_joint_fraction_reward("drawer", 0.5)')
+    r_crack = block('set_joint_fraction_reward("drawer", 0.1)')
+    replies = {"round1.md": f"## halfway\n{r1}\n## crack\n{r_crack}",
+               "round2.md": f"## halfway\n{r1}\n## halfway\n{r1}"}
+    entries, problems = import_web(task, items, manifest, replies, "chat-model")
+    by_id = {e["id"]: e for e in entries}
+    assert set(by_id) == {"halfway", "crack"}  # instructions without any answer get no entry
+    assert [s["status"] for s in by_id["halfway"]["samples"]] == ["ok", "invalid"]  # answered twice in round2
+    assert by_id["crack"]["samples"][0]["status"] == "out_of_support"
+    assert by_id["halfway"]["truth"] == {"fraction": 0.5}  # truth comes from the instruction file, not the export
+    assert any("more than once" in p for p in problems) and any("no answer" in p for p in problems)
+    api = translate(task, FakeClient([r1]), "Open the drawer halfway.", retry=False)
+    web = by_id["halfway"]["samples"][0]
+    assert set(web) == set(api) and web["reading"] == api["reading"]
+    modal, share = modal_reading(by_id["halfway"]["samples"])
+    assert modal.targets["drawer_opening"] == 0.5 and share == 0.5
+
+
+def test_web_cli_round_trip(tmp_path, items):
+    import json
+    import subprocess
+    import sys
+
+    import yaml
+
+    script = str(ROOT / "scripts/translate.py")
+    d = tmp_path / "export"
+    run = lambda *a: subprocess.run([sys.executable, script, *a], capture_output=True, text=True)  # noqa: E731
+    r = run("--export-web", str(d), "--only", "halfway,crack")
+    assert r.returncode == 0, r.stderr
+    assert json.loads((d / "manifest.json").read_text())["ids"] == ["halfway", "crack"]
+    (d / "replies" / "round1.md").write_text("## halfway\n" + block('set_joint_fraction_reward("drawer", 0.5)'))
+    out = tmp_path / "web.json"
+    assert run("--import-web", str(d), "--out", str(out)).returncode != 0  # --model is required
+    r = run("--import-web", str(d), "--model", "chat model", "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    saved = json.loads(out.read_text())
+    assert saved["meta"]["source"] == "web" and saved["meta"]["retry"] is False
+    assert [e["id"] for e in saved["entries"]] == ["halfway"]
+    assert out.with_suffix(".csv").exists()
+    # the instruction text changed since the export: refused unless --force
+    changed = tmp_path / "open.yaml"
+    changed.write_text(yaml.safe_dump({"instructions": [dict(it, text=it["text"] + " Please.") for it in items]}))
+    r = run("--import-web", str(d), "--model", "m", "--out", str(out), "--instructions", str(changed))
+    assert r.returncode != 0 and "changed" in r.stderr
+    r = run("--import-web", str(d), "--model", "m", "--out", str(out), "--instructions", str(changed), "--force")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(out.read_text())["meta"]["prompt_changed_since_export"]

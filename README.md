@@ -30,7 +30,7 @@ This repository contains the toy problem (key and door), task A on a simulated F
 * **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. Without a value, the controllers need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. With the learned value, the goal-only reward succeeds in 75% of episodes at a 0.2 s plan that runs in real time (12% without it), and in 100% at 0.4 s. Getting there took long-horizon demonstrations to seed value iteration (the short-horizon controller never pushes the block, so plain value iteration never sees pushing) and a pessimistic value ensemble (otherwise the planner steers into states where V is wrongly low). See [Task A](#task-a-push-a-block-to-a-target).
 * **Franka Panda task C** (put a block in a drawer: grasp, lift, carry, release). Without a value, no horizon works. The goal-only reward never touches the block, and L2R grasps it but places at most 4 of 32 held-out blocks at any horizon up to 139 ms per step. The instructor asked whether short-horizon MPC with the learned value beats long-horizon MPC without it at the same compute time. It does: at H = 5 (22–28 ms per step), V + L2R places 18 of 32 (+14/−0 against L2R at H = 10, which takes about twice the time, p < 0.001). With fewer samples, so that L2R and staged shaping at H = 10, 20 and 40 simulate as many planner steps as V + L2R at H = 5, they place 0–4 of 32. A test fixed in advance on 128 new episodes (seed 501) confirms it: V + L2R at H = 5 places 61 of 128, against 39 for the best hand-written staged reward inside the control period (p = 0.005) and 7 for L2R at H = 10. That took retraining the value with hand-orientation features and rollouts started from every phase, and a selection rule fixed in advance. Two more training seeds of the value do not repeat the gain over staged shaping at H = 5 (38 and 53 of 128 against 39; p = 1.0 and 0.08), but still beat L2R at H = 10 (p < 0.001); at H = 10, slower than the control period, both place 85 of 128. Task C also starts from task B's end states, after the hand lets go of the handle and returns home over the cabinet. There V + L2R still places 11–15 of 32 blocks, against at most 2 without the value. Over all controllers it places slightly fewer than from task C's own starts, and about half of that difference comes from task B leaving the drawer less open. See [Task C](#task-c-put-the-block-in-the-drawer).
 * **LLM reward translator for task B.** An instruction becomes L2R-style calls (`direct` or a two-stage `l2r` prompt). The calls are parsed without executing anything and checked against the ψ ranges the value was trained on. Only rewards inside them are run, with the trained value unchanged, against the hand-written reward for the same instruction. Built and tested with canned replies; not yet run against the API. See [Rewards written by an LLM](#rewards-written-by-an-llm).
-* **Tests:** 167 unit tests covering the reward API, the LLM reward translator (parsing, validation, ψ, prompts, model profiles, with canned replies), the toy's L2R reward, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, task-C selection/diagnostics/rollout continuation/transfer/value features/staged shaping/starts from task B, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
+* **Tests:** 173 unit tests covering the reward API, the LLM reward translator (parsing, validation, ψ, prompts, model profiles, web export and import, with canned replies), the toy's L2R reward, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, task-C selection/diagnostics/rollout continuation/transfer/value features/staged shaping/starts from task B, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
 
 ## Toy problem
 
@@ -597,6 +597,18 @@ Every field can be overridden on the command line (`--provider`, `--model`, `--b
 * five ask for a partial opening: halfway, three quarters, 15 cm, 11 cm, "most of the way";
 * three fall outside the value's range: "just a crack", "5 cm", "close the drawer".
 
+**Without an API: a web chat UI** (`rloc/llm/web.py`). `translate.py --export-web` writes the prompts as Markdown files with a `manifest.json`, by default to `data/web/<task>_<template>_<mode>/`.
+* In the default `per_instruction` mode there is one file per instruction, each pasted into a fresh chat, as with one API request per instruction. `--web-mode batch` puts every instruction in one prompt. The model then sees them together and can calibrate one answer against another, so these runs are a separate condition (`mode: batch`, file name ending in `_batch`) and should not be pooled with the others.
+* The prompts hold only each instruction's id and text: never the intended opening, `expect` or the instruction file's comments.
+* Only the `direct` template is exported: in one chat the reward coder would see the instruction, which L2R's two stages keep apart.
+
+Each reply starts with `## <id>` and one code block. One round of fresh chats goes into one file, `replies/<round>.md`, and each file counts as one sample. `--import-web DIR --model "<model the UI showed>"` then:
+* splits the files by id, reporting missing answers and answers given twice (an id answered twice in a file counts as invalid there);
+* runs every answer through the same parser and validator as the API path;
+* writes `data/translations/<task>_direct_web_<model>.json` and `.csv` in the same format, which `compare_open_llm.py` reads unchanged.
+
+A web chat allows no automatic retry, so imported samples are first tries (`retry: false`). A web UI also adds its own system prompt, memory and tools, and its model version cannot be checked. The output therefore records `source: web`, the model name as typed, the reply files and the prompt hash. The manifest keeps a hash of the exported prompts. Import rebuilds them from the current code and instruction file and refuses replies to a changed prompt unless `--force` is given, which the output then records. Results from web chats are a separate condition from API runs.
+
 **Evaluation.** `scripts/translate.py` draws 5 replies per instruction. Current Claude models take no temperature, so replies vary; the script reports how often they agree. It saves every request and reply to `data/translations/<task>_<template>_<model>.json`, plus a per-instruction `.csv` with the ok / out-of-support / invalid rates, the ok rate on the first try, agreement, the error of the drawer fraction and how often the palm term is used. Experiments read that file and never call the API. `scripts/compare_open_llm.py` runs each in-range instruction with four controllers:
 * `LLM`: the most common ok reward the LLM wrote;
 * `V + LLM`: the same reward with the value;
@@ -605,7 +617,7 @@ Every field can be overridden on the command line (`--provider`, `--model`, `--b
 
 Episodes run their full length, so the final opening shows whether a half-open target is overshot. `success` uses the env's test with the 15 cm threshold scaled to the instruction. `on_target` means the final opening is within 3 cm of the intended one.
 
-Status: the translator, the validator, the prompts and the comparison script are built and tested with canned replies (`tests/test_llm_translator.py`). Both clients were checked against a local stand-in for the APIs (Anthropic SDK 2.20, OpenAI SDK 3.66), with and without fallbacks. No translation has been run against the API yet, so there are no results.
+Status: the translator, the validator, the prompts, the web export and import, and the comparison script are built and tested with canned replies (`tests/test_llm_translator.py`). Both clients were checked against a local stand-in for the APIs (Anthropic SDK 2.20, OpenAI SDK 3.66), with and without fallbacks. No translation has been run against the API yet, so there are no results.
 
 ## Task C: put the block in the drawer
 
@@ -822,6 +834,8 @@ Task B with LLM-written rewards (needs `uv pip install --python .venv/bin/python
 .venv/bin/python scripts/translate.py --template l2r --samples 5
 .venv/bin/python scripts/translate.py --llm sonnet --no-fallbacks             # another Claude model, fallbacks off
 .venv/bin/python scripts/translate.py --llm openai --model <model name>       # any OpenAI-compatible API (OPENAI_API_KEY)
+.venv/bin/python scripts/translate.py --export-web                            # no API: prompts for a web chat UI
+.venv/bin/python scripts/translate.py --import-web data/web/open_direct_per_instruction --model "<model the UI showed>"
 .venv/bin/python scripts/compare_open_llm.py --translations data/translations/open_direct_claude-opus-5-5.json --horizons 3,5
 ```
 
@@ -999,6 +1013,7 @@ rloc/
     prompts.py      prompt templates: direct, l2r (motion description, then reward code)
     client.py       model profiles; clients for Anthropic and any OpenAI-compatible API (optional [llm] extra); a fake one for tests
     translate.py    one instruction through a template, the validator and one retry; summaries over samples
+    web.py          web chat UI instead of the API: prompt export (no ground truth), reply import into the same format
 assets/
   panda_push.xml    task-A scene: table, block, target marker, sensors
   panda_drawer_open.xml   task-B scene: table, cabinet and drawer, finger-handle contact sensors
@@ -1021,7 +1036,8 @@ scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compa
                     check_place_selection.py, compare_place.py, time_place.py, merge_place_compare.py,
                     pair_place_runs.py, diagnose_place_value.py, ablate_place_rollouts.py, make_b_handoff.py
 data/               handoff_b_scripted_seed500.json: task B's end states, the starts of task C after task B
-                    instructions/open.yaml: task B instructions for the reward translator; translations/: its saved replies
+                    instructions/open.yaml: task B instructions for the reward translator; translations/: its saved replies;
+                    web/: prompts exported for web chat UIs and the replies pasted back (replies/*.md)
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
 results/            script outputs (only the .png figures are tracked by git)
