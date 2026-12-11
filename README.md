@@ -609,6 +609,17 @@ Each reply starts with `## <id>` and one code block. One round of fresh chats go
 
 A web chat allows no automatic retry, so imported samples are first tries (`retry: false`). A web UI also adds its own system prompt, memory and tools, and its model version cannot be checked. The output therefore records `source: web`, the model name as typed, the reply files and the prompt hash. The manifest keeps a hash of the exported prompts. Import rebuilds them from the current code and instruction file and refuses replies to a changed prompt unless `--force` is given, which the output then records. Results from web chats are a separate condition from API runs.
 
+**Samples from Claude Code subagents.** To get translations without an API key, the exported `per_instruction` prompts were also answered by Claude Code subagents, Sonnet and Haiku. Each prompt went to a fresh subagent that could only read that one prompt file and write its reply: no repository, no other files, no shared context. That is 3 rounds × 13 instructions per model. The replies are in `data/web/open_direct_per_instruction/replies/<model>/round<k>.md`, and they are imported with `--import-web` like any web chat. Claude Code adds its own system prompt, so this is a third condition, apart from both the API and the web UI. The model versions are as the subagents reported them. The results are in `data/translations/open_direct_web_claude-{sonnet,haiku}-5-5-Claude-Code-subagent.{json,csv}` (prompt hash `963ef0d44f42`):
+
+| | Sonnet 5.5 (39 replies) | Haiku 5.5 (39 replies) |
+|---|---|---|
+| ten in-range instructions: ok on the first try | 30/30 | 30/30 |
+| modal fraction equals the intended one (15 cm → 0.68 against 0.682) | 10/10 | 10/10 |
+| palm term used, over all ok replies | 37/39 | 24/37 |
+| "crack", "5 cm", "close": reply | fraction 0.5, ok (9/9) | fraction 0.5, ok (7/9); no reward for "close" (2/9, invalid: no code block, or an empty one) |
+
+Both models read the fractions correctly, including centimetres converted with the 22 cm travel. Agreement across the three rounds is mostly 2/3, because the weights vary while the fraction does not. For the three instructions outside the value's range, the prompt lists the allowed values, so the models clamp the fraction to the lowest allowed value, 0.5, instead of writing one outside it. The validator then marks those answers ok, since 0.5 is in the support. Only Haiku refused twice, for "close". So when the ranges are shown, the validator cannot catch these instructions: the translator still reports `ok` for a reward that opens the drawer 11 cm. `--no-ranges` exports would show whether the models leave the support when they are not told the limits. No episodes have been run with these rewards yet.
+
 **Evaluation.** `scripts/translate.py` draws 5 replies per instruction. Current Claude models take no temperature, so replies vary; the script reports how often they agree. It saves every request and reply to `data/translations/<task>_<template>_<model>.json`, plus a per-instruction `.csv` with the ok / out-of-support / invalid rates, the ok rate on the first try, agreement, the error of the drawer fraction and how often the palm term is used. Experiments read that file and never call the API. `scripts/compare_open_llm.py` runs each in-range instruction with four controllers:
 * `LLM`: the most common ok reward the LLM wrote;
 * `V + LLM`: the same reward with the value;

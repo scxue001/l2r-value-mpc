@@ -1,0 +1,39 @@
+{
+ "format": 1,
+ "task": "open",
+ "template": "direct",
+ "show_ranges": true,
+ "mode": "per_instruction",
+ "prompt_hash": "963ef0d44f42",
+ "ids": [
+  "open",
+  "all_the_way",
+  "as_far",
+  "reach_back",
+  "grab_handle",
+  "halfway",
+  "three_quarters",
+  "cm_15",
+  "cm_11",
+  "most",
+  "crack",
+  "cm_5",
+  "close"
+ ],
+ "files": [
+  "all_the_way.md",
+  "as_far.md",
+  "close.md",
+  "cm_11.md",
+  "cm_15.md",
+  "cm_5.md",
+  "crack.md",
+  "grab_handle.md",
+  "halfway.md",
+  "most.md",
+  "open.md",
+  "reach_back.md",
+  "three_quarters.md"
+ ],
+ "created": "2026-12-10T21:57:26"
+}
