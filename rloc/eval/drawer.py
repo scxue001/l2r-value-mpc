@@ -365,18 +365,22 @@ class OpenStats:
 
 @torch.no_grad()
 def run_open_episodes(env: PandaDrawerOpen, reward: Reward, controller, x0: Tensor, psi: Tensor,
-                      max_steps: int, verbose: bool = False) -> OpenStats:
+                      max_steps: int, verbose: bool = False, stop_on_success: bool = True) -> OpenStats:
     """Run B episodes in parallel on ``env`` until success or max_steps.
 
     Success: ``env.opened`` (drawer at least target_open, by default with the
     hand closed around the handle) for t_hold seconds in a row.  ``grasped_travel``
     separates a drawer pulled by the handle from one pushed or hooked open.
+    With ``stop_on_success=False`` every episode runs all max_steps (success is
+    still recorded when first reached), so ``final_open`` shows where the
+    drawer ends up, e.g. whether it overshoots a half-open target.
     """
     B = x0.shape[0]
     hold_needed = max(1, int(round(env.cfg.t_hold / env.dt)))
     controller.reset()
     x = x0.clone()
     done = torch.zeros(B, dtype=torch.bool)
+    succeeded = torch.zeros(B, dtype=torch.bool)
     hold = torch.zeros(B, dtype=torch.long)
     steps = torch.full((B,), max_steps)
     cost, travel, g_travel = torch.zeros(B), torch.zeros(B), torch.zeros(B)
@@ -412,16 +416,18 @@ def run_open_episodes(env: PandaDrawerOpen, reward: Reward, controller, x0: Tens
         opened |= env.opening_m(x) >= env.cfg.target_open
         max_open = torch.maximum(max_open, env.opening_m(x))
         hold = torch.where(env.opened(x), hold + 1, torch.zeros_like(hold))
-        newly = (hold >= hold_needed) & ~done
+        newly = (hold >= hold_needed) & ~succeeded
         steps[newly] = t + 1
-        done |= newly
+        succeeded |= newly
+        if stop_on_success:
+            done |= newly
         traj.append(x)
         if verbose and t % 25 == 0:
             print(f"    t={(t + 1) * env.dt:5.2f}s  opening cm {np.round(100 * env.opening_m(x).numpy(), 1)}  "
                   f"grasped {int(grasped.sum())}  done {int(done.sum())}/{B}", flush=True)
         if done.all():
             break
-    return OpenStats(traj=torch.stack(traj, 1), success=done, steps=steps, reached=reached, grasped=grasped,
+    return OpenStats(traj=torch.stack(traj, 1), success=succeeded, steps=steps, reached=reached, grasped=grasped,
                      opened=opened, max_open=max_open, final_open=env.opening_m(x), grasped_travel=g_travel,
                      travel=travel, table_steps=table, cabinet_steps=cabinet, cost=cost, ctrl=torch.stack(ctrls, 1))
 

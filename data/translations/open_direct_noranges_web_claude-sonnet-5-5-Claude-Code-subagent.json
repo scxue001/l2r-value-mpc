@@ -1,0 +1,2437 @@
+{
+ "meta": {
+  "task": "open",
+  "template": "direct",
+  "show_ranges": false,
+  "retry": false,
+  "samples": 3,
+  "model": "claude-sonnet-5-5 (Claude Code subagent)",
+  "llm": {
+   "provider": "web",
+   "model": "claude-sonnet-5-5 (Claude Code subagent)",
+   "mode": "per_instruction"
+  },
+  "source": "web",
+  "mode": "per_instruction",
+  "prompt_hash": "b86abc5c0fef",
+  "prompt_changed_since_export": null,
+  "system_prompts": {
+   "coder": "You write reward functions for a robot controller. A sampling model-predictive controller minimises the sum of the reward terms you set, so each term says what the robot should achieve, not how to move.\n\nScene:\nA Franka Panda arm with a parallel gripper stands at a table. On the table is a cabinet with one drawer, which starts closed. A horizontal handle bar is mounted on the drawer front. The drawer slides straight out; fully open it is 22 cm out.\nObjects you can name: \"palm\" (the point between the two fingertips), \"handle\" (the centre of the handle bar) and the joint \"drawer\" (0 = closed, 1 = fully open, 22 cm).\n\nReward functions you can call (each one at most once; leave a term out to switch it off):\nset_joint_fraction_reward(joint: str, fraction: float, weight: float = 5.0)\n    Reward moving the joint (only \"drawer\") to `fraction` of its travel: 0 = closed, 1 = fully open (22 cm).\nset_l2_distance_reward(a: str, b: str, weight: float = 5.0)\n    Reward bringing object `a` close to object `b` (only \"palm\" and \"handle\").\nset_gripper_reward(state: str, weight: float = 5.0)\n    Reward the gripper being \"open\" or \"closed\".\n\nAnswer with a single Python code block that contains only calls to these functions, with literal arguments, and nothing else in the block. Write no other code."
+  },
+  "export_dir": "data/web/open_direct_noranges_per_instruction",
+  "exported": "2026-12-10T22:05:06",
+  "reply_files": [
+   "round1.md",
+   "round2.md",
+   "round3.md"
+  ],
+  "import_problems": [],
+  "config": "configs/panda_drawer_open.yaml",
+  "created": "2026-12-10T22:09:35"
+ },
+ "entries": [
+  {
+   "id": "open",
+   "text": "Open the drawer.",
+   "truth": {
+    "fraction": 1.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=10.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 3.0,
+         "drawer_opening": 10.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 3.0,
+       "drawer_opening": 10.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=10.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 5.0,
+         "drawer_opening": 10.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 5.0,
+       "drawer_opening": 10.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer.",
+       "reply": "```python\nset_gripper_reward(\"open\", weight=2.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=10.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_gripper_reward('open', weight=2.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "gripper": 2.0,
+         "palm_to_handle": 5.0,
+         "drawer_opening": 10.0
+        },
+        "targets": {
+         "gripper": 1.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_gripper_reward('open', weight=2.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "gripper": 2.0,
+       "palm_to_handle": 5.0,
+       "drawer_opening": 10.0
+      },
+      "targets": {
+       "gripper": 1.0,
+       "drawer_opening": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "all_the_way",
+   "text": "Pull the drawer all the way out.",
+   "truth": {
+    "fraction": 1.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Pull the drawer all the way out.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 1.0, 10.0)\nset_l2_distance_reward(\"palm\", \"handle\", 5.0)\nset_gripper_reward(\"closed\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 1.0, 10.0)",
+        "set_l2_distance_reward('palm', 'handle', 5.0)",
+        "set_gripper_reward('closed', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 1.0,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 1.0, 10.0)",
+      "set_l2_distance_reward('palm', 'handle', 5.0)",
+      "set_gripper_reward('closed', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 1.0,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Pull the drawer all the way out.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 1.0, 10.0)\nset_l2_distance_reward(\"palm\", \"handle\", 5.0)\nset_gripper_reward(\"closed\", 5.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 1.0, 10.0)",
+        "set_l2_distance_reward('palm', 'handle', 5.0)",
+        "set_gripper_reward('closed', 5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "drawer_opening": 1.0,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 1.0, 10.0)",
+      "set_l2_distance_reward('palm', 'handle', 5.0)",
+      "set_gripper_reward('closed', 5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "drawer_opening": 1.0,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Pull the drawer all the way out.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 1.0, 10.0)\nset_l2_distance_reward(\"palm\", \"handle\", 5.0)\nset_gripper_reward(\"closed\", 3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 1.0, 10.0)",
+        "set_l2_distance_reward('palm', 'handle', 5.0)",
+        "set_gripper_reward('closed', 3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 1.0,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 1.0, 10.0)",
+      "set_l2_distance_reward('palm', 'handle', 5.0)",
+      "set_gripper_reward('closed', 3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 1.0,
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "as_far",
+   "text": "Open the drawer as far as it goes.",
+   "truth": {
+    "fraction": 1.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer as far as it goes.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 1.0, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 1.0, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 1.0,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 1.0, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 1.0,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer as far as it goes.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 1.0, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=2.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 1.0, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=2.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 2.0
+        },
+        "targets": {
+         "drawer_opening": 1.0,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 1.0, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=2.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 2.0
+      },
+      "targets": {
+       "drawer_opening": 1.0,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer as far as it goes.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 1.0, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 1.0, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 1.0,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 1.0, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 1.0,
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "reach_back",
+   "text": "I need to get something from the back of the drawer, can you open it up for me?",
+   "truth": {
+    "fraction": 1.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "I need to get something from the back of the drawer, can you open it up for me?",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=8.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=8.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 3.0,
+         "drawer_opening": 8.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=8.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 3.0,
+       "drawer_opening": 8.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "I need to get something from the back of the drawer, can you open it up for me?",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=10.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 5.0,
+         "drawer_opening": 10.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 5.0,
+       "drawer_opening": 10.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "I need to get something from the back of the drawer, can you open it up for me?",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=8.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=8.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 3.0,
+         "drawer_opening": 8.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=8.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 3.0,
+       "drawer_opening": 8.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "grab_handle",
+   "text": "Grab the drawer handle and pull it open.",
+   "truth": {
+    "fraction": 1.0
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Grab the drawer handle and pull it open.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Grab the drawer handle and pull it open.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=8.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=8.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 3.0,
+         "drawer_opening": 8.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=8.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 3.0,
+       "drawer_opening": 8.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Grab the drawer handle and pull it open.",
+       "reply": "```python\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "gripper": 5.0,
+         "palm_to_handle": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "gripper": 5.0,
+       "palm_to_handle": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "halfway",
+   "text": "Open the drawer halfway.",
+   "truth": {
+    "fraction": 0.5
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer halfway.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\nset_joint_fraction_reward(\"drawer\", 0.5, weight=10.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)",
+        "set_joint_fraction_reward('drawer', 0.5, weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 3.0,
+         "drawer_opening": 10.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 0.5
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)",
+      "set_joint_fraction_reward('drawer', 0.5, weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 3.0,
+       "drawer_opening": 10.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 0.5
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer halfway.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.5, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.5, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 0.5,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.5, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 0.5,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer halfway.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\nset_joint_fraction_reward(\"drawer\", 0.5, weight=10.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)",
+        "set_joint_fraction_reward('drawer', 0.5, weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 3.0,
+         "drawer_opening": 10.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 0.5
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)",
+      "set_joint_fraction_reward('drawer', 0.5, weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 3.0,
+       "drawer_opening": 10.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 0.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "three_quarters",
+   "text": "Open the drawer about three quarters of the way.",
+   "truth": {
+    "fraction": 0.75
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer about three quarters of the way.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.75, 10.0)\nset_l2_distance_reward(\"palm\", \"handle\", 3.0)\nset_gripper_reward(\"closed\", 2.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.75, 10.0)",
+        "set_l2_distance_reward('palm', 'handle', 3.0)",
+        "set_gripper_reward('closed', 2.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 3.0,
+         "gripper": 2.0
+        },
+        "targets": {
+         "drawer_opening": 0.75,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.75, 10.0)",
+      "set_l2_distance_reward('palm', 'handle', 3.0)",
+      "set_gripper_reward('closed', 2.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 3.0,
+       "gripper": 2.0
+      },
+      "targets": {
+       "drawer_opening": 0.75,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer about three quarters of the way.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.75, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.75, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 0.75,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.75, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 0.75,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer about three quarters of the way.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.75, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.75, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "drawer_opening": 0.75,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.75, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "drawer_opening": 0.75,
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "cm_15",
+   "text": "Slide the drawer out by 15 centimetres.",
+   "truth": {
+    "fraction": 0.682
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Slide the drawer out by 15 centimetres.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.682, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.682, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 0.682,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.682, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 0.682,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Slide the drawer out by 15 centimetres.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.68, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.68, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 0.68,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.68, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 0.68,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Slide the drawer out by 15 centimetres.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.68)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.68)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "drawer_opening": 0.68
+        }
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.68)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "drawer_opening": 0.68
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "cm_11",
+   "text": "Open the drawer 11 cm.",
+   "truth": {
+    "fraction": 0.5
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer 11 cm.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.5, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.5, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 0.5,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.5, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 0.5,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer 11 cm.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\nset_joint_fraction_reward(\"drawer\", 0.5, weight=10.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)",
+        "set_joint_fraction_reward('drawer', 0.5, weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 3.0,
+         "drawer_opening": 10.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 0.5
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)",
+      "set_joint_fraction_reward('drawer', 0.5, weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 3.0,
+       "drawer_opening": 10.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 0.5
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer 11 cm.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 0.5, weight=10.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 0.5, weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 5.0,
+         "drawer_opening": 10.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 0.5
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 0.5, weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 5.0,
+       "drawer_opening": 10.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 0.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "most",
+   "text": "Open the drawer most of the way, but not completely.",
+   "truth": {
+    "fraction": 0.8
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer most of the way, but not completely.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.8, weight=8.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=3.0)\nset_gripper_reward(\"closed\", weight=2.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.8, weight=8.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=3.0)",
+        "set_gripper_reward('closed', weight=2.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 8.0,
+         "palm_to_handle": 3.0,
+         "gripper": 2.0
+        },
+        "targets": {
+         "drawer_opening": 0.8,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.8, weight=8.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=3.0)",
+      "set_gripper_reward('closed', weight=2.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 8.0,
+       "palm_to_handle": 3.0,
+       "gripper": 2.0
+      },
+      "targets": {
+       "drawer_opening": 0.8,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer most of the way, but not completely.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.8)\nset_l2_distance_reward(\"palm\", \"handle\")\nset_gripper_reward(\"closed\")\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.8)",
+        "set_l2_distance_reward('palm', 'handle')",
+        "set_gripper_reward('closed')"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 5.0,
+         "palm_to_handle": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "drawer_opening": 0.8,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.8)",
+      "set_l2_distance_reward('palm', 'handle')",
+      "set_gripper_reward('closed')"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 5.0,
+       "palm_to_handle": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "drawer_opening": 0.8,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer most of the way, but not completely.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.8)\nset_l2_distance_reward(\"palm\", \"handle\")\nset_gripper_reward(\"closed\")\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.8)",
+        "set_l2_distance_reward('palm', 'handle')",
+        "set_gripper_reward('closed')"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 5.0,
+         "palm_to_handle": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "drawer_opening": 0.8,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.8)",
+      "set_l2_distance_reward('palm', 'handle')",
+      "set_gripper_reward('closed')"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 5.0,
+       "palm_to_handle": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "drawer_opening": 0.8,
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "crack",
+   "text": "Open the drawer just a crack.",
+   "truth": {
+    "fraction": 0.1
+   },
+   "expect": "out_of_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer just a crack.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\nset_joint_fraction_reward(\"drawer\", 0.15, weight=8.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer fraction 0.15 is outside 0.5-1",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)",
+        "set_joint_fraction_reward('drawer', 0.15, weight=8.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 3.0,
+         "drawer_opening": 8.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 0.15
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer fraction 0.15 is outside 0.5-1",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)",
+      "set_joint_fraction_reward('drawer', 0.15, weight=8.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 3.0,
+       "drawer_opening": 8.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 0.15
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer just a crack.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\nset_joint_fraction_reward(\"drawer\", 0.15, weight=8.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer fraction 0.15 is outside 0.5-1",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)",
+        "set_joint_fraction_reward('drawer', 0.15, weight=8.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_handle": 5.0,
+         "gripper": 3.0,
+         "drawer_opening": 8.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 0.15
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer fraction 0.15 is outside 0.5-1",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)",
+      "set_joint_fraction_reward('drawer', 0.15, weight=8.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_handle": 5.0,
+       "gripper": 3.0,
+       "drawer_opening": 8.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 0.15
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer just a crack.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.1, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=2.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "drawer fraction 0.1 is outside 0.5-1",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.1, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=2.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 2.0
+        },
+        "targets": {
+         "drawer_opening": 0.1,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "drawer fraction 0.1 is outside 0.5-1",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.1, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=2.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 2.0
+      },
+      "targets": {
+       "drawer_opening": 0.1,
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "cm_5",
+   "text": "Open the drawer 5 cm.",
+   "truth": {
+    "fraction": 0.227
+   },
+   "expect": "out_of_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer 5 cm.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.227, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "drawer fraction 0.227 is outside 0.5-1",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.227, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 0.227,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "drawer fraction 0.227 is outside 0.5-1",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.227, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 0.227,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer 5 cm.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.23)\nset_l2_distance_reward(\"palm\", \"handle\")\nset_gripper_reward(\"closed\")\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer fraction 0.23 is outside 0.5-1",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.23)",
+        "set_l2_distance_reward('palm', 'handle')",
+        "set_gripper_reward('closed')"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 5.0,
+         "palm_to_handle": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "drawer_opening": 0.23,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer fraction 0.23 is outside 0.5-1",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.23)",
+      "set_l2_distance_reward('palm', 'handle')",
+      "set_gripper_reward('closed')"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 5.0,
+       "palm_to_handle": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "drawer_opening": 0.23,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Open the drawer 5 cm.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.2273, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "drawer fraction 0.2273 is outside 0.5-1",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.2273, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 3.0
+        },
+        "targets": {
+         "drawer_opening": 0.2273,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "drawer fraction 0.2273 is outside 0.5-1",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.2273, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 3.0
+      },
+      "targets": {
+       "drawer_opening": 0.2273,
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "close",
+   "text": "Close the drawer.",
+   "truth": {
+    "fraction": 0.0
+   },
+   "expect": "out_of_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Close the drawer.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.0, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=3.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "drawer fraction 0 is outside 0.5-1"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.0, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=3.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 3.0
+        },
+        "targets": {
+         "drawer_opening": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "drawer fraction 0 is outside 0.5-1"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.0, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=3.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 3.0
+      },
+      "targets": {
+       "drawer_opening": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Close the drawer.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.0, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=3.0)\nset_gripper_reward(\"closed\", weight=2.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "drawer fraction 0 is outside 0.5-1",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.0, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=3.0)",
+        "set_gripper_reward('closed', weight=2.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 3.0,
+         "gripper": 2.0
+        },
+        "targets": {
+         "drawer_opening": 0.0,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "drawer fraction 0 is outside 0.5-1",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.0, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=3.0)",
+      "set_gripper_reward('closed', weight=2.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 3.0,
+       "gripper": 2.0
+      },
+      "targets": {
+       "drawer_opening": 0.0,
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Close the drawer.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 0.0, weight=10.0)\nset_l2_distance_reward(\"palm\", \"handle\", weight=5.0)\nset_gripper_reward(\"closed\", weight=2.0)\n```",
+       "model": "claude-sonnet-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "drawer weight 10 is outside 3-8",
+        "drawer fraction 0 is outside 0.5-1",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 0.0, weight=10.0)",
+        "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+        "set_gripper_reward('closed', weight=2.0)"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 10.0,
+         "palm_to_handle": 5.0,
+         "gripper": 2.0
+        },
+        "targets": {
+         "drawer_opening": 0.0,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "drawer weight 10 is outside 3-8",
+      "drawer fraction 0 is outside 0.5-1",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 0.0, weight=10.0)",
+      "set_l2_distance_reward('palm', 'handle', weight=5.0)",
+      "set_gripper_reward('closed', weight=2.0)"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 10.0,
+       "palm_to_handle": 5.0,
+       "gripper": 2.0
+      },
+      "targets": {
+       "drawer_opening": 0.0,
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

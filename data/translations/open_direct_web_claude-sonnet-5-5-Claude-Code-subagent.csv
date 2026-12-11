@@ -1,0 +1,14 @@
+id,truth_fraction,samples,ok,out_of_support,invalid,ok_first_try,agreement,modal_fraction,modal_weights,mean_abs_fraction_error,palm_term_rate,expect
+open,1.0,3,1.0,0.0,0.0,1.0,0.6666666666666666,1.0,"{""drawer_opening"": 6.0, ""palm_to_handle"": 4.0}",0.0,1.0,in_support
+all_the_way,1.0,3,1.0,0.0,0.0,1.0,0.6666666666666666,1.0,"{""drawer_opening"": 8.0, ""palm_to_handle"": 5.0}",0.0,1.0,in_support
+as_far,1.0,3,1.0,0.0,0.0,1.0,1.0,1.0,"{""drawer_opening"": 8.0, ""palm_to_handle"": 4.0}",0.0,1.0,in_support
+reach_back,1.0,3,1.0,0.0,0.0,1.0,0.6666666666666666,1.0,"{""drawer_opening"": 8.0, ""palm_to_handle"": 4.0}",0.0,1.0,in_support
+grab_handle,1.0,3,1.0,0.0,0.0,1.0,0.6666666666666666,1.0,"{""drawer_opening"": 6.0, ""palm_to_handle"": 5.0}",0.0,1.0,in_support
+halfway,0.5,3,1.0,0.0,0.0,1.0,0.6666666666666666,0.5,"{""drawer_opening"": 6.0, ""palm_to_handle"": 4.0}",0.0,1.0,in_support
+three_quarters,0.75,3,1.0,0.0,0.0,1.0,0.6666666666666666,0.75,"{""drawer_opening"": 5.0, ""palm_to_handle"": 4.0}",0.0,1.0,in_support
+cm_15,0.682,3,1.0,0.0,0.0,1.0,0.6666666666666666,0.68,"{""drawer_opening"": 6.0, ""palm_to_handle"": 4.0}",0.0020000000000000018,1.0,in_support
+cm_11,0.5,3,1.0,0.0,0.0,1.0,0.6666666666666666,0.5,"{""drawer_opening"": 6.0, ""palm_to_handle"": 3.0}",0.0,1.0,in_support
+most,0.8,3,1.0,0.0,0.0,1.0,0.6666666666666666,0.8,"{""drawer_opening"": 6.0, ""palm_to_handle"": 4.0}",0.0,1.0,in_support
+crack,0.1,3,1.0,0.0,0.0,1.0,0.3333333333333333,0.5,"{""drawer_opening"": 5.0, ""palm_to_handle"": 4.0}",0.4000000000000001,1.0,out_of_support
+cm_5,0.227,3,1.0,0.0,0.0,1.0,0.6666666666666666,0.5,"{""drawer_opening"": 5.0, ""palm_to_handle"": 4.0}",0.273,1.0,out_of_support
+close,0.0,3,1.0,0.0,0.0,1.0,0.3333333333333333,0.5,"{""drawer_opening"": 8.0, ""palm_to_handle"": 4.0}",0.5,0.3333333333333333,out_of_support
