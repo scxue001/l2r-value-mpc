@@ -29,7 +29,7 @@ This repository contains the toy problem (key and door), task A on a simulated F
 * **L2R reward on the toy, with and without the value.** The reward an L2R template writes (goal + "point close to the switch") never solves the toy, at any horizon up to 60 or any weight. With a value trained for that reward, it succeeds in 93% of section 4's episodes at H = 5 (84–100% over three training seeds, 1.0 ms per step). That is more than the same value with the goal-only reward (65%), and about the same as the goal-only value of section 3 (92%). See [section 5](#5-the-l2r-reward-with-and-without-the-learned-value).
 * **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. Without a value, the controllers need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. With the learned value, the goal-only reward succeeds in 75% of episodes at a 0.2 s plan that runs in real time (12% without it), and in 100% at 0.4 s. Getting there took long-horizon demonstrations to seed value iteration (the short-horizon controller never pushes the block, so plain value iteration never sees pushing) and a pessimistic value ensemble (otherwise the planner steers into states where V is wrongly low). See [Task A](#task-a-push-a-block-to-a-target).
 * **Franka Panda task C** (put a block in a drawer: grasp, lift, carry, release). Without a value, no horizon works. The goal-only reward never touches the block, and L2R grasps it but places at most 4 of 32 held-out blocks at any horizon up to 139 ms per step. The instructor asked whether short-horizon MPC with the learned value beats long-horizon MPC without it at the same compute time. It does: at H = 5 (22–28 ms per step), V + L2R places 18 of 32 (+14/−0 against L2R at H = 10, which takes about twice the time, p < 0.001). With fewer samples, so that L2R and staged shaping at H = 10, 20 and 40 simulate as many planner steps as V + L2R at H = 5, they place 0–4 of 32. A test fixed in advance on 128 new episodes (seed 501) confirms it: V + L2R at H = 5 places 61 of 128, against 39 for the best hand-written staged reward inside the control period (p = 0.005) and 7 for L2R at H = 10. That took retraining the value with hand-orientation features and rollouts started from every phase, and a selection rule fixed in advance. Two more training seeds of the value do not repeat the gain over staged shaping at H = 5 (38 and 53 of 128 against 39; p = 1.0 and 0.08), but still beat L2R at H = 10 (p < 0.001); at H = 10, slower than the control period, both place 85 of 128. Task C also starts from task B's end states, after the hand lets go of the handle and returns home over the cabinet. There V + L2R still places 11–15 of 32 blocks, against at most 2 without the value. Over all controllers it places slightly fewer than from task C's own starts, and about half of that difference comes from task B leaving the drawer less open. See [Task C](#task-c-put-the-block-in-the-drawer).
-* **LLM reward translator for task B.** An instruction becomes L2R-style calls (`direct` or a two-stage `l2r` prompt). The calls are parsed without executing anything and checked against the ψ ranges the value was trained on. Only rewards inside them are run, with the trained value unchanged, against the hand-written reward for the same instruction. Built and tested with canned replies; not yet run against the API. See [Rewards written by an LLM](#rewards-written-by-an-llm).
+* **LLM reward translator for task B.** An instruction becomes L2R-style calls (`direct` or a two-stage `l2r` prompt). The calls are parsed without executing anything and checked against the ψ ranges the value was trained on. Only rewards inside them are run, with the trained value unchanged, against the hand-written reward for the same instruction. Rewards sampled from Sonnet and Haiku (as Claude Code subagents, no API) were run in closed loop. When the LLM adds the palm-to-handle term, as L2R does, its reward needs no value: it is on target in 125 of 144 paired episodes at H = 3, where the goal-only reward reaches none, and adding the value lowers that to 57. When it writes only the drawer term, the value is what makes it work. See [Rewards written by an LLM](#rewards-written-by-an-llm).
 * **Tests:** 173 unit tests covering the reward API, the LLM reward translator (parsing, validation, ψ, prompts, model profiles, web export and import, with canned replies), the toy's L2R reward, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, task-C selection/diagnostics/rollout continuation/transfer/value features/staged shaping/starts from task B, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
 
 ## Toy problem
@@ -618,7 +618,7 @@ A web chat allows no automatic retry, so imported samples are first tries (`retr
 | palm term used, over all ok replies | 37/39 | 24/37 |
 | "crack", "5 cm", "close": reply | fraction 0.5, ok (9/9) | fraction 0.5, ok (7/9); no reward for "close" (2/9, invalid: no code block, or an empty one) |
 
-Both models read the fractions correctly, including centimetres converted with the 22 cm travel. Agreement across the three rounds is mostly 2/3, because the weights vary while the fraction does not. For the three instructions outside the value's range, the prompt lists the allowed values, so the models clamp the fraction to the lowest allowed value, 0.5, instead of writing one outside it. The validator then marks those answers ok, since 0.5 is in the support. Only Haiku refused twice, for "close". So when the ranges are shown, the validator cannot catch these instructions: the translator still reports `ok` for a reward that opens the drawer 11 cm. No episodes have been run with these rewards yet.
+Both models read the fractions correctly, including centimetres converted with the 22 cm travel. Agreement across the three rounds is mostly 2/3, because the weights vary while the fraction does not. For the three instructions outside the value's range, the prompt lists the allowed values, so the models clamp the fraction to the lowest allowed value, 0.5, instead of writing one outside it. The validator then marks those answers ok, since 0.5 is in the support. Only Haiku refused twice, for "close". So when the ranges are shown, the validator cannot catch these instructions: the translator still reports `ok` for a reward that opens the drawer 11 cm.
 
 **Without the ranges.** The same subagent sampling was repeated on prompts exported with `--no-ranges` (`data/web/open_direct_noranges_per_instruction/`, prompt hash `b86abc5c0fef`). These prompts list the functions and their default weights but not the values the value was trained on. Results: `data/translations/open_direct_noranges_web_claude-{sonnet,haiku}-5-5-Claude-Code-subagent.{json,csv}`.
 
@@ -641,7 +641,34 @@ Without the limits, both models write the fraction they mean, so every instructi
 
 Episodes run their full length, so the final opening shows whether a half-open target is overshot. `success` uses the env's test with the 15 cm threshold scaled to the instruction. `on_target` means the final opening is within 3 cm of the intended one.
 
-Status: the translator, the validator, the prompts, the web export and import, and the comparison script are built and tested with canned replies (`tests/test_llm_translator.py`). Both clients were checked against a local stand-in for the APIs (Anthropic SDK 2.20, OpenAI SDK 3.66), with and without fallbacks. No translation has been run against the API yet, so there are no results.
+The translator, the validator, the prompts, the web export and import, and the comparison script are tested with canned replies (`tests/test_llm_translator.py`). Both clients were checked against a local stand-in for the APIs (Anthropic SDK 2.20, OpenAI SDK 3.66), with and without fallbacks. No translation has been run against the API yet; the results below use the subagent samples.
+
+**Closed-loop results** (`results/open_llm/`, `hpc/compare_open_llm.sbatch`). The four subagent translation files were run with a task-B value retrained on the cluster with the same recipe and seed as above (round 40; demonstration correlation 0.98, every 5-round check opened the drawer, 7/8 at round 30). Every cell has 16 episodes from the same starts (`--seed 1`), at H = 3, 5 and 10, and runs the full 250 steps. Instructions outside the value's range ("crack", "5 cm", "close") are skipped, since there is no oracle for them, so the clamped 0.5 rewards for them were not run. Instructions that end up with the same reward give identical episodes ("open", "all the way", "reach back" and "as far" mostly do), so the counts below are over distinct rewards: one instruction per (intended opening, modal LLM reward). Episodes on target (final opening within 3 cm of the intended one), paired with `scripts/pair_open_llm.py`:
+
+| translations | distinct rewards (with palm term) | controller | H = 3 | H = 5 | H = 10 |
+|---|---|---|---|---|---|
+| Sonnet, ranges shown | 9 (9) | LLM | **125**/144 | **139**/144 | 142/144 |
+| | | V + LLM | 57/144 | 117/144 | 138/144 |
+| | | V + oracle | 99/144 | 136/144 | 144/144 |
+| Haiku, ranges shown | 7 (4) | LLM | 58/112 | 62/112 | 108/112 |
+| | | V + LLM | 69/112 | 96/112 | 111/112 |
+| | | V + oracle | 79/112 | 104/112 | 112/112 |
+| Haiku, no ranges | 3 (1) | LLM | 14/48 | 16/48 | 46/48 |
+| | | V + LLM | 33/48 | 43/48 | 48/48 |
+| | | V + oracle | 36/48 | 44/48 | 48/48 |
+| Sonnet, no ranges | 1 (0) | LLM | 0/16 | 0/16 | 15/16 |
+| | | V + LLM | 14/16 | 15/16 | 16/16 |
+| | | V + oracle | 14/16 | 15/16 | 16/16 |
+
+The hand-written goal-only reward without the value (`oracle`) is on target in none of the ten in-range instructions at H = 3 and 5, and in 15–16 of 16 at H = 10.
+
+* **What decides the result is whether the LLM adds the palm term.** Every Sonnet reward has it, like L2R's template; Haiku adds it to 4 of its 7 distinct rewards with the ranges shown. With it, the LLM's reward works without the value: on target in 125/144 (Sonnet) and 58/64 (Haiku's four) at H = 3. Without it, the reward is the goal-only reward (Haiku's "11 cm", "15 cm" and "most", and the no-ranges replies but one), so when its fraction is the intended one, `LLM` equals `oracle` and `V + LLM` equals `V + oracle` episode for episode.
+* **Adding the value to a reward with the palm term lowers it at H ≤ 5.** Sonnet: 125 → 57 on target at H = 3 (+74/−6 for `LLM`, p < 10⁻¹⁵) and 139 → 117 at H = 5 (+26/−4, p < 10⁻⁴); Haiku's four: 58 → 33 (+27/−2, p < 10⁻⁵) and 62 → 53 (+11/−2, p = 0.02). They are level at H = 10. `V + LLM` stops short of the target: at H = 3 Sonnet's "most" ends at 13.4 cm against 17.6, "three quarters" at 12.3 against 16.5, a full opening at 18.1–20.2 against 22. Success, with the 15 cm threshold scaled to the instruction, drops less (Sonnet 140 → 119 at H = 3, level at H = 5). This is the same direction as V + L2R against L2R at H = 3 in the three-seed study, and it is not yet explained.
+* **Against `V + oracle`**, `V + LLM` with Sonnet's rewards is on target less often at every horizon (57 against 99 at H = 3, p < 10⁻⁶; 117 against 136 at H = 5, p = 0.001; 138 against 144 at H = 10, p = 0.03). For Haiku the gap at H = 3 is not significant (69 against 79, p = 0.11).
+* **The palm term makes the value hold the handle.** `V + oracle` never holds it, at any horizon. With Sonnet's rewards, `V + LLM` holds it in 84/144, 133/144 and 142/144 episodes at H = 3, 5 and 10, against 104, 101 and 106 for `LLM` alone.
+* **Without the ranges** only a few rewards survive the validator, and all but Haiku's "three quarters" are goal-only rewards. There the value matters: Sonnet's "15 cm" goes from 0/16 to 14/16 on target at H = 3. Haiku's "most" read as 0.75 instead of 0.8 still ends within 3 cm (16.5–16.9 cm against 17.6).
+
+So in this setting the LLM can write a reward that makes the value unnecessary, by adding the same term L2R adds; the value pays off when the LLM writes the goal alone. A reward that both adds the palm term and uses the value opens the drawer less far than either alone at H ≤ 5.
 
 ## Task C: put the block in the drawer
 
@@ -870,6 +897,12 @@ bash hpc/compare_open_llm.sbatch list                                        # c
 sbatch --array=0-<N> -A <account> -p <partition> --dependency=afterok:<train jobid> hpc/compare_open_llm.sbatch
 ```
 
+The paired counts in [Rewards written by an LLM](#rewards-written-by-an-llm) come from `results/open_llm/*/episodes.csv`:
+
+```bash
+.venv/bin/python scripts/pair_open_llm.py                 # on target; --metric success or grasped
+```
+
 * Task B settings live in `configs/panda_drawer_open.yaml`. `compare_open.py` runs goal only, L2R, staged shaping (hand-written stage logic: reach the handle, close on it, then let the drawer term pull) and the two "V + …" controllers; `--merge DIR...` combines partial runs as for task A. `run_open.py` and `compare_open.py` take `--require-grasp` to also require the handle held; `--trace` saves the trajectories and controls.
 
 Task C (Panda):
@@ -1063,7 +1096,7 @@ scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compa
                     run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
                     make_push_videos.py,
                     task B: run_open.py, collect_open_demos.py, train_value_open.py, compare_open.py, pair_open_runs.py,
-                    translate.py, compare_open_llm.py,
+                    translate.py, compare_open_llm.py, pair_open_llm.py,
                     task C: run_place.py, collect_place_demos.py, train_value_place.py, eval_place_snapshots.py,
                     check_place_selection.py, compare_place.py, time_place.py, merge_place_compare.py,
                     pair_place_runs.py, diagnose_place_value.py, ablate_place_rollouts.py, make_b_handoff.py
@@ -1080,6 +1113,6 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 ## Not done yet
 
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
-* Task B: running the reward translator against the API (both templates, with and without the ranges) and `compare_open_llm.py` on the translations; training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
+* Task B: running the reward translator against the API (both templates, with and without the ranges); why `V + LLM` stops short of the target when the LLM's reward has the palm term; training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
 * The reward translator for task A (the target as an offset from the block, checked against the 10–25 cm range and the table box) and task C. Their ψ is hand-written for now, in the reward API's format.

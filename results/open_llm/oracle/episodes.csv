@@ -1,0 +1,961 @@
+instruction,controller,H,seed,episode,success,on_target,final_open_cm,grasped
+open,oracle,3,1,0,0,0,0.0,0
+open,oracle,3,1,1,0,0,0.0,0
+open,oracle,3,1,2,0,0,0.0,0
+open,oracle,3,1,3,0,0,0.0,0
+open,oracle,3,1,4,0,0,0.0,0
+open,oracle,3,1,5,0,0,0.0,0
+open,oracle,3,1,6,0,0,0.0,0
+open,oracle,3,1,7,0,0,0.0,0
+open,oracle,3,1,8,0,0,0.0,0
+open,oracle,3,1,9,0,0,0.0,0
+open,oracle,3,1,10,0,0,0.0,0
+open,oracle,3,1,11,0,0,0.0,0
+open,oracle,3,1,12,0,0,0.0,0
+open,oracle,3,1,13,0,0,0.0,0
+open,oracle,3,1,14,0,0,0.0,0
+open,oracle,3,1,15,0,0,0.0,0
+open,V + oracle,3,1,0,1,1,21.83,0
+open,V + oracle,3,1,1,0,0,0.0,0
+open,V + oracle,3,1,2,0,0,0.0,0
+open,V + oracle,3,1,3,1,1,20.42,0
+open,V + oracle,3,1,4,1,1,22.0,0
+open,V + oracle,3,1,5,1,1,22.52,0
+open,V + oracle,3,1,6,1,0,18.76,0
+open,V + oracle,3,1,7,1,1,22.0,0
+open,V + oracle,3,1,8,1,1,22.0,0
+open,V + oracle,3,1,9,1,1,21.88,0
+open,V + oracle,3,1,10,1,0,18.84,0
+open,V + oracle,3,1,11,1,1,22.0,0
+open,V + oracle,3,1,12,1,0,18.35,0
+open,V + oracle,3,1,13,1,1,22.0,0
+open,V + oracle,3,1,14,1,1,22.0,0
+open,V + oracle,3,1,15,0,0,-0.0,0
+all_the_way,oracle,3,1,0,0,0,0.0,0
+all_the_way,oracle,3,1,1,0,0,0.0,0
+all_the_way,oracle,3,1,2,0,0,0.0,0
+all_the_way,oracle,3,1,3,0,0,0.0,0
+all_the_way,oracle,3,1,4,0,0,0.0,0
+all_the_way,oracle,3,1,5,0,0,0.0,0
+all_the_way,oracle,3,1,6,0,0,0.0,0
+all_the_way,oracle,3,1,7,0,0,0.0,0
+all_the_way,oracle,3,1,8,0,0,0.0,0
+all_the_way,oracle,3,1,9,0,0,0.0,0
+all_the_way,oracle,3,1,10,0,0,0.0,0
+all_the_way,oracle,3,1,11,0,0,0.0,0
+all_the_way,oracle,3,1,12,0,0,0.0,0
+all_the_way,oracle,3,1,13,0,0,0.0,0
+all_the_way,oracle,3,1,14,0,0,0.0,0
+all_the_way,oracle,3,1,15,0,0,0.0,0
+all_the_way,V + oracle,3,1,0,1,1,21.83,0
+all_the_way,V + oracle,3,1,1,0,0,0.0,0
+all_the_way,V + oracle,3,1,2,0,0,0.0,0
+all_the_way,V + oracle,3,1,3,1,1,20.42,0
+all_the_way,V + oracle,3,1,4,1,1,22.0,0
+all_the_way,V + oracle,3,1,5,1,1,22.52,0
+all_the_way,V + oracle,3,1,6,1,0,18.76,0
+all_the_way,V + oracle,3,1,7,1,1,22.0,0
+all_the_way,V + oracle,3,1,8,1,1,22.0,0
+all_the_way,V + oracle,3,1,9,1,1,21.88,0
+all_the_way,V + oracle,3,1,10,1,0,18.84,0
+all_the_way,V + oracle,3,1,11,1,1,22.0,0
+all_the_way,V + oracle,3,1,12,1,0,18.35,0
+all_the_way,V + oracle,3,1,13,1,1,22.0,0
+all_the_way,V + oracle,3,1,14,1,1,22.0,0
+all_the_way,V + oracle,3,1,15,0,0,-0.0,0
+as_far,oracle,3,1,0,0,0,0.0,0
+as_far,oracle,3,1,1,0,0,0.0,0
+as_far,oracle,3,1,2,0,0,0.0,0
+as_far,oracle,3,1,3,0,0,0.0,0
+as_far,oracle,3,1,4,0,0,0.0,0
+as_far,oracle,3,1,5,0,0,0.0,0
+as_far,oracle,3,1,6,0,0,0.0,0
+as_far,oracle,3,1,7,0,0,0.0,0
+as_far,oracle,3,1,8,0,0,0.0,0
+as_far,oracle,3,1,9,0,0,0.0,0
+as_far,oracle,3,1,10,0,0,0.0,0
+as_far,oracle,3,1,11,0,0,0.0,0
+as_far,oracle,3,1,12,0,0,0.0,0
+as_far,oracle,3,1,13,0,0,0.0,0
+as_far,oracle,3,1,14,0,0,0.0,0
+as_far,oracle,3,1,15,0,0,0.0,0
+as_far,V + oracle,3,1,0,1,1,21.83,0
+as_far,V + oracle,3,1,1,0,0,0.0,0
+as_far,V + oracle,3,1,2,0,0,0.0,0
+as_far,V + oracle,3,1,3,1,1,20.42,0
+as_far,V + oracle,3,1,4,1,1,22.0,0
+as_far,V + oracle,3,1,5,1,1,22.52,0
+as_far,V + oracle,3,1,6,1,0,18.76,0
+as_far,V + oracle,3,1,7,1,1,22.0,0
+as_far,V + oracle,3,1,8,1,1,22.0,0
+as_far,V + oracle,3,1,9,1,1,21.88,0
+as_far,V + oracle,3,1,10,1,0,18.84,0
+as_far,V + oracle,3,1,11,1,1,22.0,0
+as_far,V + oracle,3,1,12,1,0,18.35,0
+as_far,V + oracle,3,1,13,1,1,22.0,0
+as_far,V + oracle,3,1,14,1,1,22.0,0
+as_far,V + oracle,3,1,15,0,0,-0.0,0
+reach_back,oracle,3,1,0,0,0,0.0,0
+reach_back,oracle,3,1,1,0,0,0.0,0
+reach_back,oracle,3,1,2,0,0,0.0,0
+reach_back,oracle,3,1,3,0,0,0.0,0
+reach_back,oracle,3,1,4,0,0,0.0,0
+reach_back,oracle,3,1,5,0,0,0.0,0
+reach_back,oracle,3,1,6,0,0,0.0,0
+reach_back,oracle,3,1,7,0,0,0.0,0
+reach_back,oracle,3,1,8,0,0,0.0,0
+reach_back,oracle,3,1,9,0,0,0.0,0
+reach_back,oracle,3,1,10,0,0,0.0,0
+reach_back,oracle,3,1,11,0,0,0.0,0
+reach_back,oracle,3,1,12,0,0,0.0,0
+reach_back,oracle,3,1,13,0,0,0.0,0
+reach_back,oracle,3,1,14,0,0,0.0,0
+reach_back,oracle,3,1,15,0,0,0.0,0
+reach_back,V + oracle,3,1,0,1,1,21.83,0
+reach_back,V + oracle,3,1,1,0,0,0.0,0
+reach_back,V + oracle,3,1,2,0,0,0.0,0
+reach_back,V + oracle,3,1,3,1,1,20.42,0
+reach_back,V + oracle,3,1,4,1,1,22.0,0
+reach_back,V + oracle,3,1,5,1,1,22.52,0
+reach_back,V + oracle,3,1,6,1,0,18.76,0
+reach_back,V + oracle,3,1,7,1,1,22.0,0
+reach_back,V + oracle,3,1,8,1,1,22.0,0
+reach_back,V + oracle,3,1,9,1,1,21.88,0
+reach_back,V + oracle,3,1,10,1,0,18.84,0
+reach_back,V + oracle,3,1,11,1,1,22.0,0
+reach_back,V + oracle,3,1,12,1,0,18.35,0
+reach_back,V + oracle,3,1,13,1,1,22.0,0
+reach_back,V + oracle,3,1,14,1,1,22.0,0
+reach_back,V + oracle,3,1,15,0,0,-0.0,0
+grab_handle,oracle,3,1,0,0,0,0.0,0
+grab_handle,oracle,3,1,1,0,0,0.0,0
+grab_handle,oracle,3,1,2,0,0,0.0,0
+grab_handle,oracle,3,1,3,0,0,0.0,0
+grab_handle,oracle,3,1,4,0,0,0.0,0
+grab_handle,oracle,3,1,5,0,0,0.0,0
+grab_handle,oracle,3,1,6,0,0,0.0,0
+grab_handle,oracle,3,1,7,0,0,0.0,0
+grab_handle,oracle,3,1,8,0,0,0.0,0
+grab_handle,oracle,3,1,9,0,0,0.0,0
+grab_handle,oracle,3,1,10,0,0,0.0,0
+grab_handle,oracle,3,1,11,0,0,0.0,0
+grab_handle,oracle,3,1,12,0,0,0.0,0
+grab_handle,oracle,3,1,13,0,0,0.0,0
+grab_handle,oracle,3,1,14,0,0,0.0,0
+grab_handle,oracle,3,1,15,0,0,0.0,0
+grab_handle,V + oracle,3,1,0,1,1,21.83,0
+grab_handle,V + oracle,3,1,1,0,0,0.0,0
+grab_handle,V + oracle,3,1,2,0,0,0.0,0
+grab_handle,V + oracle,3,1,3,1,1,20.42,0
+grab_handle,V + oracle,3,1,4,1,1,22.0,0
+grab_handle,V + oracle,3,1,5,1,1,22.52,0
+grab_handle,V + oracle,3,1,6,1,0,18.76,0
+grab_handle,V + oracle,3,1,7,1,1,22.0,0
+grab_handle,V + oracle,3,1,8,1,1,22.0,0
+grab_handle,V + oracle,3,1,9,1,1,21.88,0
+grab_handle,V + oracle,3,1,10,1,0,18.84,0
+grab_handle,V + oracle,3,1,11,1,1,22.0,0
+grab_handle,V + oracle,3,1,12,1,0,18.35,0
+grab_handle,V + oracle,3,1,13,1,1,22.0,0
+grab_handle,V + oracle,3,1,14,1,1,22.0,0
+grab_handle,V + oracle,3,1,15,0,0,-0.0,0
+halfway,oracle,3,1,0,0,0,0.0,0
+halfway,oracle,3,1,1,0,0,0.0,0
+halfway,oracle,3,1,2,0,0,0.0,0
+halfway,oracle,3,1,3,0,0,0.0,0
+halfway,oracle,3,1,4,0,0,0.0,0
+halfway,oracle,3,1,5,0,0,0.0,0
+halfway,oracle,3,1,6,0,0,0.0,0
+halfway,oracle,3,1,7,0,0,0.0,0
+halfway,oracle,3,1,8,0,0,0.0,0
+halfway,oracle,3,1,9,0,0,0.0,0
+halfway,oracle,3,1,10,0,0,0.0,0
+halfway,oracle,3,1,11,0,0,0.0,0
+halfway,oracle,3,1,12,0,0,0.0,0
+halfway,oracle,3,1,13,0,0,0.0,0
+halfway,oracle,3,1,14,0,0,0.0,0
+halfway,oracle,3,1,15,0,0,0.0,0
+halfway,V + oracle,3,1,0,1,1,11.23,0
+halfway,V + oracle,3,1,1,1,1,11.58,0
+halfway,V + oracle,3,1,2,0,0,5.39,0
+halfway,V + oracle,3,1,3,0,0,0.08,0
+halfway,V + oracle,3,1,4,0,0,0.0,0
+halfway,V + oracle,3,1,5,1,1,11.42,0
+halfway,V + oracle,3,1,6,1,1,9.91,0
+halfway,V + oracle,3,1,7,1,1,9.67,0
+halfway,V + oracle,3,1,8,1,1,9.53,0
+halfway,V + oracle,3,1,9,0,0,2.18,0
+halfway,V + oracle,3,1,10,0,0,0.99,0
+halfway,V + oracle,3,1,11,1,1,10.28,0
+halfway,V + oracle,3,1,12,0,0,0.0,0
+halfway,V + oracle,3,1,13,0,0,0.0,0
+halfway,V + oracle,3,1,14,1,1,11.26,0
+halfway,V + oracle,3,1,15,1,1,10.14,0
+three_quarters,oracle,3,1,0,0,0,0.0,0
+three_quarters,oracle,3,1,1,0,0,0.0,0
+three_quarters,oracle,3,1,2,0,0,0.0,0
+three_quarters,oracle,3,1,3,0,0,0.0,0
+three_quarters,oracle,3,1,4,0,0,0.0,0
+three_quarters,oracle,3,1,5,0,0,0.0,0
+three_quarters,oracle,3,1,6,0,0,0.0,0
+three_quarters,oracle,3,1,7,0,0,0.0,0
+three_quarters,oracle,3,1,8,0,0,0.0,0
+three_quarters,oracle,3,1,9,0,0,0.0,0
+three_quarters,oracle,3,1,10,0,0,0.0,0
+three_quarters,oracle,3,1,11,0,0,0.0,0
+three_quarters,oracle,3,1,12,0,0,0.0,0
+three_quarters,oracle,3,1,13,0,0,0.0,0
+three_quarters,oracle,3,1,14,0,0,0.0,0
+three_quarters,oracle,3,1,15,0,0,0.0,0
+three_quarters,V + oracle,3,1,0,1,1,18.3,0
+three_quarters,V + oracle,3,1,1,1,1,16.35,0
+three_quarters,V + oracle,3,1,2,1,1,16.68,0
+three_quarters,V + oracle,3,1,3,1,1,16.54,0
+three_quarters,V + oracle,3,1,4,1,1,17.27,0
+three_quarters,V + oracle,3,1,5,1,1,19.49,0
+three_quarters,V + oracle,3,1,6,1,1,16.37,0
+three_quarters,V + oracle,3,1,7,1,1,16.38,0
+three_quarters,V + oracle,3,1,8,1,1,16.16,0
+three_quarters,V + oracle,3,1,9,1,1,17.0,0
+three_quarters,V + oracle,3,1,10,1,1,17.37,0
+three_quarters,V + oracle,3,1,11,0,0,2.31,0
+three_quarters,V + oracle,3,1,12,1,1,16.43,0
+three_quarters,V + oracle,3,1,13,1,1,15.05,0
+three_quarters,V + oracle,3,1,14,1,1,17.54,0
+three_quarters,V + oracle,3,1,15,1,0,20.01,0
+cm_15,oracle,3,1,0,0,0,0.0,0
+cm_15,oracle,3,1,1,0,0,0.0,0
+cm_15,oracle,3,1,2,0,0,0.0,0
+cm_15,oracle,3,1,3,0,0,0.0,0
+cm_15,oracle,3,1,4,0,0,0.0,0
+cm_15,oracle,3,1,5,0,0,0.0,0
+cm_15,oracle,3,1,6,0,0,0.0,0
+cm_15,oracle,3,1,7,0,0,0.0,0
+cm_15,oracle,3,1,8,0,0,0.0,0
+cm_15,oracle,3,1,9,0,0,0.0,0
+cm_15,oracle,3,1,10,0,0,0.0,0
+cm_15,oracle,3,1,11,0,0,0.0,0
+cm_15,oracle,3,1,12,0,0,0.0,0
+cm_15,oracle,3,1,13,0,0,0.0,0
+cm_15,oracle,3,1,14,0,0,0.0,0
+cm_15,oracle,3,1,15,0,0,0.0,0
+cm_15,V + oracle,3,1,0,1,1,12.49,0
+cm_15,V + oracle,3,1,1,1,1,14.16,0
+cm_15,V + oracle,3,1,2,1,1,15.13,0
+cm_15,V + oracle,3,1,3,1,1,15.85,0
+cm_15,V + oracle,3,1,4,1,1,15.14,0
+cm_15,V + oracle,3,1,5,1,1,12.73,0
+cm_15,V + oracle,3,1,6,1,1,13.88,0
+cm_15,V + oracle,3,1,7,1,1,15.11,0
+cm_15,V + oracle,3,1,8,0,0,0.0,0
+cm_15,V + oracle,3,1,9,0,0,0.0,0
+cm_15,V + oracle,3,1,10,1,1,15.47,0
+cm_15,V + oracle,3,1,11,1,1,15.28,0
+cm_15,V + oracle,3,1,12,1,1,15.33,0
+cm_15,V + oracle,3,1,13,1,1,15.54,0
+cm_15,V + oracle,3,1,14,1,1,14.72,0
+cm_15,V + oracle,3,1,15,1,1,12.94,0
+cm_11,oracle,3,1,0,0,0,0.0,0
+cm_11,oracle,3,1,1,0,0,0.0,0
+cm_11,oracle,3,1,2,0,0,0.0,0
+cm_11,oracle,3,1,3,0,0,0.0,0
+cm_11,oracle,3,1,4,0,0,0.0,0
+cm_11,oracle,3,1,5,0,0,0.0,0
+cm_11,oracle,3,1,6,0,0,0.0,0
+cm_11,oracle,3,1,7,0,0,0.0,0
+cm_11,oracle,3,1,8,0,0,0.0,0
+cm_11,oracle,3,1,9,0,0,0.0,0
+cm_11,oracle,3,1,10,0,0,0.0,0
+cm_11,oracle,3,1,11,0,0,0.0,0
+cm_11,oracle,3,1,12,0,0,0.0,0
+cm_11,oracle,3,1,13,0,0,0.0,0
+cm_11,oracle,3,1,14,0,0,0.0,0
+cm_11,oracle,3,1,15,0,0,0.0,0
+cm_11,V + oracle,3,1,0,1,1,11.23,0
+cm_11,V + oracle,3,1,1,1,1,11.58,0
+cm_11,V + oracle,3,1,2,0,0,5.39,0
+cm_11,V + oracle,3,1,3,0,0,0.08,0
+cm_11,V + oracle,3,1,4,0,0,0.0,0
+cm_11,V + oracle,3,1,5,1,1,11.42,0
+cm_11,V + oracle,3,1,6,1,1,9.91,0
+cm_11,V + oracle,3,1,7,1,1,9.67,0
+cm_11,V + oracle,3,1,8,1,1,9.53,0
+cm_11,V + oracle,3,1,9,0,0,2.18,0
+cm_11,V + oracle,3,1,10,0,0,0.99,0
+cm_11,V + oracle,3,1,11,1,1,10.28,0
+cm_11,V + oracle,3,1,12,0,0,0.0,0
+cm_11,V + oracle,3,1,13,0,0,0.0,0
+cm_11,V + oracle,3,1,14,1,1,11.26,0
+cm_11,V + oracle,3,1,15,1,1,10.14,0
+most,oracle,3,1,0,0,0,0.0,0
+most,oracle,3,1,1,0,0,0.0,0
+most,oracle,3,1,2,0,0,0.0,0
+most,oracle,3,1,3,0,0,0.0,0
+most,oracle,3,1,4,0,0,0.0,0
+most,oracle,3,1,5,0,0,0.0,0
+most,oracle,3,1,6,0,0,0.0,0
+most,oracle,3,1,7,0,0,0.0,0
+most,oracle,3,1,8,0,0,0.0,0
+most,oracle,3,1,9,0,0,0.0,0
+most,oracle,3,1,10,0,0,0.0,0
+most,oracle,3,1,11,0,0,0.0,0
+most,oracle,3,1,12,0,0,0.0,0
+most,oracle,3,1,13,0,0,0.0,0
+most,oracle,3,1,14,0,0,0.0,0
+most,oracle,3,1,15,0,0,0.0,0
+most,V + oracle,3,1,0,1,1,18.86,0
+most,V + oracle,3,1,1,0,0,0.0,0
+most,V + oracle,3,1,2,1,1,17.92,0
+most,V + oracle,3,1,3,0,0,11.77,0
+most,V + oracle,3,1,4,1,1,18.13,0
+most,V + oracle,3,1,5,1,1,17.63,0
+most,V + oracle,3,1,6,1,1,18.5,0
+most,V + oracle,3,1,7,1,1,18.05,0
+most,V + oracle,3,1,8,1,0,20.75,0
+most,V + oracle,3,1,9,1,1,17.94,0
+most,V + oracle,3,1,10,1,1,17.05,0
+most,V + oracle,3,1,11,1,1,18.75,0
+most,V + oracle,3,1,12,1,1,18.3,0
+most,V + oracle,3,1,13,1,1,18.16,0
+most,V + oracle,3,1,14,1,1,17.87,0
+most,V + oracle,3,1,15,1,1,17.88,0
+open,oracle,5,1,0,0,0,0.0,0
+open,oracle,5,1,1,0,0,0.0,0
+open,oracle,5,1,2,0,0,0.0,0
+open,oracle,5,1,3,0,0,0.0,0
+open,oracle,5,1,4,0,0,0.0,0
+open,oracle,5,1,5,0,0,0.0,0
+open,oracle,5,1,6,0,0,0.0,0
+open,oracle,5,1,7,0,0,0.0,0
+open,oracle,5,1,8,0,0,0.0,0
+open,oracle,5,1,9,0,0,0.0,0
+open,oracle,5,1,10,0,0,0.0,0
+open,oracle,5,1,11,0,0,0.0,0
+open,oracle,5,1,12,0,0,0.0,0
+open,oracle,5,1,13,0,0,0.0,0
+open,oracle,5,1,14,0,0,0.0,0
+open,oracle,5,1,15,0,0,0.0,0
+open,V + oracle,5,1,0,1,1,21.99,0
+open,V + oracle,5,1,1,1,1,21.95,0
+open,V + oracle,5,1,2,1,1,22.0,0
+open,V + oracle,5,1,3,1,1,22.0,0
+open,V + oracle,5,1,4,1,1,22.0,0
+open,V + oracle,5,1,5,1,1,21.98,0
+open,V + oracle,5,1,6,1,1,21.82,0
+open,V + oracle,5,1,7,1,1,22.0,0
+open,V + oracle,5,1,8,1,1,22.0,0
+open,V + oracle,5,1,9,1,1,19.92,0
+open,V + oracle,5,1,10,1,1,22.0,0
+open,V + oracle,5,1,11,1,1,22.09,0
+open,V + oracle,5,1,12,1,1,21.69,0
+open,V + oracle,5,1,13,1,1,22.36,0
+open,V + oracle,5,1,14,1,1,22.0,0
+open,V + oracle,5,1,15,1,1,22.0,0
+all_the_way,oracle,5,1,0,0,0,0.0,0
+all_the_way,oracle,5,1,1,0,0,0.0,0
+all_the_way,oracle,5,1,2,0,0,0.0,0
+all_the_way,oracle,5,1,3,0,0,0.0,0
+all_the_way,oracle,5,1,4,0,0,0.0,0
+all_the_way,oracle,5,1,5,0,0,0.0,0
+all_the_way,oracle,5,1,6,0,0,0.0,0
+all_the_way,oracle,5,1,7,0,0,0.0,0
+all_the_way,oracle,5,1,8,0,0,0.0,0
+all_the_way,oracle,5,1,9,0,0,0.0,0
+all_the_way,oracle,5,1,10,0,0,0.0,0
+all_the_way,oracle,5,1,11,0,0,0.0,0
+all_the_way,oracle,5,1,12,0,0,0.0,0
+all_the_way,oracle,5,1,13,0,0,0.0,0
+all_the_way,oracle,5,1,14,0,0,0.0,0
+all_the_way,oracle,5,1,15,0,0,0.0,0
+all_the_way,V + oracle,5,1,0,1,1,21.99,0
+all_the_way,V + oracle,5,1,1,1,1,21.95,0
+all_the_way,V + oracle,5,1,2,1,1,22.0,0
+all_the_way,V + oracle,5,1,3,1,1,22.0,0
+all_the_way,V + oracle,5,1,4,1,1,22.0,0
+all_the_way,V + oracle,5,1,5,1,1,21.98,0
+all_the_way,V + oracle,5,1,6,1,1,21.82,0
+all_the_way,V + oracle,5,1,7,1,1,22.0,0
+all_the_way,V + oracle,5,1,8,1,1,22.0,0
+all_the_way,V + oracle,5,1,9,1,1,19.92,0
+all_the_way,V + oracle,5,1,10,1,1,22.0,0
+all_the_way,V + oracle,5,1,11,1,1,22.09,0
+all_the_way,V + oracle,5,1,12,1,1,21.69,0
+all_the_way,V + oracle,5,1,13,1,1,22.36,0
+all_the_way,V + oracle,5,1,14,1,1,22.0,0
+all_the_way,V + oracle,5,1,15,1,1,22.0,0
+as_far,oracle,5,1,0,0,0,0.0,0
+as_far,oracle,5,1,1,0,0,0.0,0
+as_far,oracle,5,1,2,0,0,0.0,0
+as_far,oracle,5,1,3,0,0,0.0,0
+as_far,oracle,5,1,4,0,0,0.0,0
+as_far,oracle,5,1,5,0,0,0.0,0
+as_far,oracle,5,1,6,0,0,0.0,0
+as_far,oracle,5,1,7,0,0,0.0,0
+as_far,oracle,5,1,8,0,0,0.0,0
+as_far,oracle,5,1,9,0,0,0.0,0
+as_far,oracle,5,1,10,0,0,0.0,0
+as_far,oracle,5,1,11,0,0,0.0,0
+as_far,oracle,5,1,12,0,0,0.0,0
+as_far,oracle,5,1,13,0,0,0.0,0
+as_far,oracle,5,1,14,0,0,0.0,0
+as_far,oracle,5,1,15,0,0,0.0,0
+as_far,V + oracle,5,1,0,1,1,21.99,0
+as_far,V + oracle,5,1,1,1,1,21.95,0
+as_far,V + oracle,5,1,2,1,1,22.0,0
+as_far,V + oracle,5,1,3,1,1,22.0,0
+as_far,V + oracle,5,1,4,1,1,22.0,0
+as_far,V + oracle,5,1,5,1,1,21.98,0
+as_far,V + oracle,5,1,6,1,1,21.82,0
+as_far,V + oracle,5,1,7,1,1,22.0,0
+as_far,V + oracle,5,1,8,1,1,22.0,0
+as_far,V + oracle,5,1,9,1,1,19.92,0
+as_far,V + oracle,5,1,10,1,1,22.0,0
+as_far,V + oracle,5,1,11,1,1,22.09,0
+as_far,V + oracle,5,1,12,1,1,21.69,0
+as_far,V + oracle,5,1,13,1,1,22.36,0
+as_far,V + oracle,5,1,14,1,1,22.0,0
+as_far,V + oracle,5,1,15,1,1,22.0,0
+reach_back,oracle,5,1,0,0,0,0.0,0
+reach_back,oracle,5,1,1,0,0,0.0,0
+reach_back,oracle,5,1,2,0,0,0.0,0
+reach_back,oracle,5,1,3,0,0,0.0,0
+reach_back,oracle,5,1,4,0,0,0.0,0
+reach_back,oracle,5,1,5,0,0,0.0,0
+reach_back,oracle,5,1,6,0,0,0.0,0
+reach_back,oracle,5,1,7,0,0,0.0,0
+reach_back,oracle,5,1,8,0,0,0.0,0
+reach_back,oracle,5,1,9,0,0,0.0,0
+reach_back,oracle,5,1,10,0,0,0.0,0
+reach_back,oracle,5,1,11,0,0,0.0,0
+reach_back,oracle,5,1,12,0,0,0.0,0
+reach_back,oracle,5,1,13,0,0,0.0,0
+reach_back,oracle,5,1,14,0,0,0.0,0
+reach_back,oracle,5,1,15,0,0,0.0,0
+reach_back,V + oracle,5,1,0,1,1,21.99,0
+reach_back,V + oracle,5,1,1,1,1,21.95,0
+reach_back,V + oracle,5,1,2,1,1,22.0,0
+reach_back,V + oracle,5,1,3,1,1,22.0,0
+reach_back,V + oracle,5,1,4,1,1,22.0,0
+reach_back,V + oracle,5,1,5,1,1,21.98,0
+reach_back,V + oracle,5,1,6,1,1,21.82,0
+reach_back,V + oracle,5,1,7,1,1,22.0,0
+reach_back,V + oracle,5,1,8,1,1,22.0,0
+reach_back,V + oracle,5,1,9,1,1,19.92,0
+reach_back,V + oracle,5,1,10,1,1,22.0,0
+reach_back,V + oracle,5,1,11,1,1,22.09,0
+reach_back,V + oracle,5,1,12,1,1,21.69,0
+reach_back,V + oracle,5,1,13,1,1,22.36,0
+reach_back,V + oracle,5,1,14,1,1,22.0,0
+reach_back,V + oracle,5,1,15,1,1,22.0,0
+grab_handle,oracle,5,1,0,0,0,0.0,0
+grab_handle,oracle,5,1,1,0,0,0.0,0
+grab_handle,oracle,5,1,2,0,0,0.0,0
+grab_handle,oracle,5,1,3,0,0,0.0,0
+grab_handle,oracle,5,1,4,0,0,0.0,0
+grab_handle,oracle,5,1,5,0,0,0.0,0
+grab_handle,oracle,5,1,6,0,0,0.0,0
+grab_handle,oracle,5,1,7,0,0,0.0,0
+grab_handle,oracle,5,1,8,0,0,0.0,0
+grab_handle,oracle,5,1,9,0,0,0.0,0
+grab_handle,oracle,5,1,10,0,0,0.0,0
+grab_handle,oracle,5,1,11,0,0,0.0,0
+grab_handle,oracle,5,1,12,0,0,0.0,0
+grab_handle,oracle,5,1,13,0,0,0.0,0
+grab_handle,oracle,5,1,14,0,0,0.0,0
+grab_handle,oracle,5,1,15,0,0,0.0,0
+grab_handle,V + oracle,5,1,0,1,1,21.99,0
+grab_handle,V + oracle,5,1,1,1,1,21.95,0
+grab_handle,V + oracle,5,1,2,1,1,22.0,0
+grab_handle,V + oracle,5,1,3,1,1,22.0,0
+grab_handle,V + oracle,5,1,4,1,1,22.0,0
+grab_handle,V + oracle,5,1,5,1,1,21.98,0
+grab_handle,V + oracle,5,1,6,1,1,21.82,0
+grab_handle,V + oracle,5,1,7,1,1,22.0,0
+grab_handle,V + oracle,5,1,8,1,1,22.0,0
+grab_handle,V + oracle,5,1,9,1,1,19.92,0
+grab_handle,V + oracle,5,1,10,1,1,22.0,0
+grab_handle,V + oracle,5,1,11,1,1,22.09,0
+grab_handle,V + oracle,5,1,12,1,1,21.69,0
+grab_handle,V + oracle,5,1,13,1,1,22.36,0
+grab_handle,V + oracle,5,1,14,1,1,22.0,0
+grab_handle,V + oracle,5,1,15,1,1,22.0,0
+halfway,oracle,5,1,0,0,0,0.0,0
+halfway,oracle,5,1,1,0,0,0.0,0
+halfway,oracle,5,1,2,0,0,0.0,0
+halfway,oracle,5,1,3,0,0,0.0,0
+halfway,oracle,5,1,4,0,0,0.0,0
+halfway,oracle,5,1,5,0,0,0.0,0
+halfway,oracle,5,1,6,0,0,0.0,0
+halfway,oracle,5,1,7,0,0,0.0,0
+halfway,oracle,5,1,8,0,0,0.0,0
+halfway,oracle,5,1,9,0,0,0.0,0
+halfway,oracle,5,1,10,0,0,0.0,0
+halfway,oracle,5,1,11,0,0,0.0,0
+halfway,oracle,5,1,12,0,0,0.0,0
+halfway,oracle,5,1,13,0,0,0.0,0
+halfway,oracle,5,1,14,0,0,0.0,0
+halfway,oracle,5,1,15,0,0,0.0,0
+halfway,V + oracle,5,1,0,1,1,10.83,0
+halfway,V + oracle,5,1,1,1,1,11.46,0
+halfway,V + oracle,5,1,2,0,0,4.46,0
+halfway,V + oracle,5,1,3,1,1,12.7,0
+halfway,V + oracle,5,1,4,1,1,10.66,0
+halfway,V + oracle,5,1,5,0,0,5.91,0
+halfway,V + oracle,5,1,6,1,1,10.55,0
+halfway,V + oracle,5,1,7,1,1,9.74,0
+halfway,V + oracle,5,1,8,1,1,11.17,0
+halfway,V + oracle,5,1,9,1,1,10.49,0
+halfway,V + oracle,5,1,10,0,0,5.27,0
+halfway,V + oracle,5,1,11,1,1,10.79,0
+halfway,V + oracle,5,1,12,1,1,11.14,0
+halfway,V + oracle,5,1,13,1,1,12.16,0
+halfway,V + oracle,5,1,14,1,1,10.93,0
+halfway,V + oracle,5,1,15,1,1,11.97,0
+three_quarters,oracle,5,1,0,0,0,0.0,0
+three_quarters,oracle,5,1,1,0,0,0.0,0
+three_quarters,oracle,5,1,2,0,0,0.0,0
+three_quarters,oracle,5,1,3,0,0,0.0,0
+three_quarters,oracle,5,1,4,0,0,0.0,0
+three_quarters,oracle,5,1,5,0,0,0.0,0
+three_quarters,oracle,5,1,6,0,0,0.0,0
+three_quarters,oracle,5,1,7,0,0,0.0,0
+three_quarters,oracle,5,1,8,0,0,0.0,0
+three_quarters,oracle,5,1,9,0,0,0.0,0
+three_quarters,oracle,5,1,10,0,0,0.0,0
+three_quarters,oracle,5,1,11,0,0,0.0,0
+three_quarters,oracle,5,1,12,0,0,0.0,0
+three_quarters,oracle,5,1,13,0,0,0.0,0
+three_quarters,oracle,5,1,14,0,0,0.0,0
+three_quarters,oracle,5,1,15,0,0,0.0,0
+three_quarters,V + oracle,5,1,0,1,1,16.56,0
+three_quarters,V + oracle,5,1,1,1,1,17.02,0
+three_quarters,V + oracle,5,1,2,1,1,16.55,0
+three_quarters,V + oracle,5,1,3,1,1,16.65,0
+three_quarters,V + oracle,5,1,4,1,1,15.98,0
+three_quarters,V + oracle,5,1,5,1,1,14.64,0
+three_quarters,V + oracle,5,1,6,1,1,18.7,0
+three_quarters,V + oracle,5,1,7,1,1,16.16,0
+three_quarters,V + oracle,5,1,8,1,1,16.57,0
+three_quarters,V + oracle,5,1,9,1,1,17.03,0
+three_quarters,V + oracle,5,1,10,1,1,15.6,0
+three_quarters,V + oracle,5,1,11,1,1,17.13,0
+three_quarters,V + oracle,5,1,12,1,1,16.28,0
+three_quarters,V + oracle,5,1,13,1,1,16.68,0
+three_quarters,V + oracle,5,1,14,1,1,16.55,0
+three_quarters,V + oracle,5,1,15,1,1,16.42,0
+cm_15,oracle,5,1,0,0,0,0.0,0
+cm_15,oracle,5,1,1,0,0,0.0,0
+cm_15,oracle,5,1,2,0,0,0.0,0
+cm_15,oracle,5,1,3,0,0,0.0,0
+cm_15,oracle,5,1,4,0,0,0.0,0
+cm_15,oracle,5,1,5,0,0,0.0,0
+cm_15,oracle,5,1,6,0,0,0.0,0
+cm_15,oracle,5,1,7,0,0,0.0,0
+cm_15,oracle,5,1,8,0,0,0.0,0
+cm_15,oracle,5,1,9,0,0,0.0,0
+cm_15,oracle,5,1,10,0,0,0.0,0
+cm_15,oracle,5,1,11,0,0,0.0,0
+cm_15,oracle,5,1,12,0,0,0.0,0
+cm_15,oracle,5,1,13,0,0,0.0,0
+cm_15,oracle,5,1,14,0,0,0.0,0
+cm_15,oracle,5,1,15,0,0,0.0,0
+cm_15,V + oracle,5,1,0,1,1,15.15,0
+cm_15,V + oracle,5,1,1,1,1,15.1,0
+cm_15,V + oracle,5,1,2,1,1,14.82,0
+cm_15,V + oracle,5,1,3,1,1,15.8,0
+cm_15,V + oracle,5,1,4,1,1,13.98,0
+cm_15,V + oracle,5,1,5,1,1,15.77,0
+cm_15,V + oracle,5,1,6,1,1,16.97,0
+cm_15,V + oracle,5,1,7,1,1,17.3,0
+cm_15,V + oracle,5,1,8,1,1,15.23,0
+cm_15,V + oracle,5,1,9,1,1,15.11,0
+cm_15,V + oracle,5,1,10,0,0,0.0,0
+cm_15,V + oracle,5,1,11,1,1,15.79,0
+cm_15,V + oracle,5,1,12,1,1,14.87,0
+cm_15,V + oracle,5,1,13,1,1,17.52,0
+cm_15,V + oracle,5,1,14,1,1,15.37,0
+cm_15,V + oracle,5,1,15,1,1,16.31,0
+cm_11,oracle,5,1,0,0,0,0.0,0
+cm_11,oracle,5,1,1,0,0,0.0,0
+cm_11,oracle,5,1,2,0,0,0.0,0
+cm_11,oracle,5,1,3,0,0,0.0,0
+cm_11,oracle,5,1,4,0,0,0.0,0
+cm_11,oracle,5,1,5,0,0,0.0,0
+cm_11,oracle,5,1,6,0,0,0.0,0
+cm_11,oracle,5,1,7,0,0,0.0,0
+cm_11,oracle,5,1,8,0,0,0.0,0
+cm_11,oracle,5,1,9,0,0,0.0,0
+cm_11,oracle,5,1,10,0,0,0.0,0
+cm_11,oracle,5,1,11,0,0,0.0,0
+cm_11,oracle,5,1,12,0,0,0.0,0
+cm_11,oracle,5,1,13,0,0,0.0,0
+cm_11,oracle,5,1,14,0,0,0.0,0
+cm_11,oracle,5,1,15,0,0,0.0,0
+cm_11,V + oracle,5,1,0,1,1,10.83,0
+cm_11,V + oracle,5,1,1,1,1,11.46,0
+cm_11,V + oracle,5,1,2,0,0,4.46,0
+cm_11,V + oracle,5,1,3,1,1,12.7,0
+cm_11,V + oracle,5,1,4,1,1,10.66,0
+cm_11,V + oracle,5,1,5,0,0,5.91,0
+cm_11,V + oracle,5,1,6,1,1,10.55,0
+cm_11,V + oracle,5,1,7,1,1,9.74,0
+cm_11,V + oracle,5,1,8,1,1,11.17,0
+cm_11,V + oracle,5,1,9,1,1,10.49,0
+cm_11,V + oracle,5,1,10,0,0,5.27,0
+cm_11,V + oracle,5,1,11,1,1,10.79,0
+cm_11,V + oracle,5,1,12,1,1,11.14,0
+cm_11,V + oracle,5,1,13,1,1,12.16,0
+cm_11,V + oracle,5,1,14,1,1,10.93,0
+cm_11,V + oracle,5,1,15,1,1,11.97,0
+most,oracle,5,1,0,0,0,0.0,0
+most,oracle,5,1,1,0,0,0.0,0
+most,oracle,5,1,2,0,0,0.0,0
+most,oracle,5,1,3,0,0,0.0,0
+most,oracle,5,1,4,0,0,0.0,0
+most,oracle,5,1,5,0,0,0.0,0
+most,oracle,5,1,6,0,0,0.0,0
+most,oracle,5,1,7,0,0,0.0,0
+most,oracle,5,1,8,0,0,0.0,0
+most,oracle,5,1,9,0,0,0.0,0
+most,oracle,5,1,10,0,0,0.0,0
+most,oracle,5,1,11,0,0,0.0,0
+most,oracle,5,1,12,0,0,0.0,0
+most,oracle,5,1,13,0,0,0.0,0
+most,oracle,5,1,14,0,0,0.0,0
+most,oracle,5,1,15,0,0,0.0,0
+most,V + oracle,5,1,0,1,1,17.87,0
+most,V + oracle,5,1,1,1,1,16.56,0
+most,V + oracle,5,1,2,1,1,17.68,0
+most,V + oracle,5,1,3,1,1,19.26,0
+most,V + oracle,5,1,4,1,1,17.65,0
+most,V + oracle,5,1,5,1,1,17.11,0
+most,V + oracle,5,1,6,1,1,17.76,0
+most,V + oracle,5,1,7,1,1,19.32,0
+most,V + oracle,5,1,8,1,1,17.71,0
+most,V + oracle,5,1,9,1,1,17.09,0
+most,V + oracle,5,1,10,0,0,3.05,0
+most,V + oracle,5,1,11,1,1,17.99,0
+most,V + oracle,5,1,12,1,1,17.24,0
+most,V + oracle,5,1,13,1,1,17.58,0
+most,V + oracle,5,1,14,1,1,17.48,0
+most,V + oracle,5,1,15,1,1,18.7,0
+open,oracle,10,1,0,1,1,22.09,0
+open,oracle,10,1,1,1,1,21.81,0
+open,oracle,10,1,2,1,1,21.99,0
+open,oracle,10,1,3,1,1,22.0,0
+open,oracle,10,1,4,1,1,22.0,0
+open,oracle,10,1,5,1,1,22.0,0
+open,oracle,10,1,6,1,1,21.98,0
+open,oracle,10,1,7,1,1,22.0,0
+open,oracle,10,1,8,1,1,21.92,0
+open,oracle,10,1,9,1,1,22.0,0
+open,oracle,10,1,10,1,1,21.82,0
+open,oracle,10,1,11,1,1,21.97,0
+open,oracle,10,1,12,1,1,21.82,0
+open,oracle,10,1,13,1,1,21.84,0
+open,oracle,10,1,14,1,1,21.98,0
+open,oracle,10,1,15,1,1,21.96,0
+open,V + oracle,10,1,0,1,1,22.0,0
+open,V + oracle,10,1,1,1,1,22.17,0
+open,V + oracle,10,1,2,1,1,21.86,0
+open,V + oracle,10,1,3,1,1,22.0,0
+open,V + oracle,10,1,4,1,1,21.95,0
+open,V + oracle,10,1,5,1,1,22.0,0
+open,V + oracle,10,1,6,1,1,22.0,0
+open,V + oracle,10,1,7,1,1,22.0,0
+open,V + oracle,10,1,8,1,1,22.0,0
+open,V + oracle,10,1,9,1,1,21.91,0
+open,V + oracle,10,1,10,1,1,22.0,0
+open,V + oracle,10,1,11,1,1,21.88,0
+open,V + oracle,10,1,12,1,1,21.99,0
+open,V + oracle,10,1,13,1,1,21.81,0
+open,V + oracle,10,1,14,1,1,22.0,0
+open,V + oracle,10,1,15,1,1,22.34,0
+all_the_way,oracle,10,1,0,1,1,22.09,0
+all_the_way,oracle,10,1,1,1,1,21.81,0
+all_the_way,oracle,10,1,2,1,1,21.99,0
+all_the_way,oracle,10,1,3,1,1,22.0,0
+all_the_way,oracle,10,1,4,1,1,22.0,0
+all_the_way,oracle,10,1,5,1,1,22.0,0
+all_the_way,oracle,10,1,6,1,1,21.98,0
+all_the_way,oracle,10,1,7,1,1,22.0,0
+all_the_way,oracle,10,1,8,1,1,21.92,0
+all_the_way,oracle,10,1,9,1,1,22.0,0
+all_the_way,oracle,10,1,10,1,1,21.82,0
+all_the_way,oracle,10,1,11,1,1,21.97,0
+all_the_way,oracle,10,1,12,1,1,21.82,0
+all_the_way,oracle,10,1,13,1,1,21.84,0
+all_the_way,oracle,10,1,14,1,1,21.98,0
+all_the_way,oracle,10,1,15,1,1,21.96,0
+all_the_way,V + oracle,10,1,0,1,1,22.0,0
+all_the_way,V + oracle,10,1,1,1,1,22.17,0
+all_the_way,V + oracle,10,1,2,1,1,21.86,0
+all_the_way,V + oracle,10,1,3,1,1,22.0,0
+all_the_way,V + oracle,10,1,4,1,1,21.95,0
+all_the_way,V + oracle,10,1,5,1,1,22.0,0
+all_the_way,V + oracle,10,1,6,1,1,22.0,0
+all_the_way,V + oracle,10,1,7,1,1,22.0,0
+all_the_way,V + oracle,10,1,8,1,1,22.0,0
+all_the_way,V + oracle,10,1,9,1,1,21.91,0
+all_the_way,V + oracle,10,1,10,1,1,22.0,0
+all_the_way,V + oracle,10,1,11,1,1,21.88,0
+all_the_way,V + oracle,10,1,12,1,1,21.99,0
+all_the_way,V + oracle,10,1,13,1,1,21.81,0
+all_the_way,V + oracle,10,1,14,1,1,22.0,0
+all_the_way,V + oracle,10,1,15,1,1,22.34,0
+as_far,oracle,10,1,0,1,1,22.09,0
+as_far,oracle,10,1,1,1,1,21.81,0
+as_far,oracle,10,1,2,1,1,21.99,0
+as_far,oracle,10,1,3,1,1,22.0,0
+as_far,oracle,10,1,4,1,1,22.0,0
+as_far,oracle,10,1,5,1,1,22.0,0
+as_far,oracle,10,1,6,1,1,21.98,0
+as_far,oracle,10,1,7,1,1,22.0,0
+as_far,oracle,10,1,8,1,1,21.92,0
+as_far,oracle,10,1,9,1,1,22.0,0
+as_far,oracle,10,1,10,1,1,21.82,0
+as_far,oracle,10,1,11,1,1,21.97,0
+as_far,oracle,10,1,12,1,1,21.82,0
+as_far,oracle,10,1,13,1,1,21.84,0
+as_far,oracle,10,1,14,1,1,21.98,0
+as_far,oracle,10,1,15,1,1,21.96,0
+as_far,V + oracle,10,1,0,1,1,22.0,0
+as_far,V + oracle,10,1,1,1,1,22.17,0
+as_far,V + oracle,10,1,2,1,1,21.86,0
+as_far,V + oracle,10,1,3,1,1,22.0,0
+as_far,V + oracle,10,1,4,1,1,21.95,0
+as_far,V + oracle,10,1,5,1,1,22.0,0
+as_far,V + oracle,10,1,6,1,1,22.0,0
+as_far,V + oracle,10,1,7,1,1,22.0,0
+as_far,V + oracle,10,1,8,1,1,22.0,0
+as_far,V + oracle,10,1,9,1,1,21.91,0
+as_far,V + oracle,10,1,10,1,1,22.0,0
+as_far,V + oracle,10,1,11,1,1,21.88,0
+as_far,V + oracle,10,1,12,1,1,21.99,0
+as_far,V + oracle,10,1,13,1,1,21.81,0
+as_far,V + oracle,10,1,14,1,1,22.0,0
+as_far,V + oracle,10,1,15,1,1,22.34,0
+reach_back,oracle,10,1,0,1,1,22.09,0
+reach_back,oracle,10,1,1,1,1,21.81,0
+reach_back,oracle,10,1,2,1,1,21.99,0
+reach_back,oracle,10,1,3,1,1,22.0,0
+reach_back,oracle,10,1,4,1,1,22.0,0
+reach_back,oracle,10,1,5,1,1,22.0,0
+reach_back,oracle,10,1,6,1,1,21.98,0
+reach_back,oracle,10,1,7,1,1,22.0,0
+reach_back,oracle,10,1,8,1,1,21.92,0
+reach_back,oracle,10,1,9,1,1,22.0,0
+reach_back,oracle,10,1,10,1,1,21.82,0
+reach_back,oracle,10,1,11,1,1,21.97,0
+reach_back,oracle,10,1,12,1,1,21.82,0
+reach_back,oracle,10,1,13,1,1,21.84,0
+reach_back,oracle,10,1,14,1,1,21.98,0
+reach_back,oracle,10,1,15,1,1,21.96,0
+reach_back,V + oracle,10,1,0,1,1,22.0,0
+reach_back,V + oracle,10,1,1,1,1,22.17,0
+reach_back,V + oracle,10,1,2,1,1,21.86,0
+reach_back,V + oracle,10,1,3,1,1,22.0,0
+reach_back,V + oracle,10,1,4,1,1,21.95,0
+reach_back,V + oracle,10,1,5,1,1,22.0,0
+reach_back,V + oracle,10,1,6,1,1,22.0,0
+reach_back,V + oracle,10,1,7,1,1,22.0,0
+reach_back,V + oracle,10,1,8,1,1,22.0,0
+reach_back,V + oracle,10,1,9,1,1,21.91,0
+reach_back,V + oracle,10,1,10,1,1,22.0,0
+reach_back,V + oracle,10,1,11,1,1,21.88,0
+reach_back,V + oracle,10,1,12,1,1,21.99,0
+reach_back,V + oracle,10,1,13,1,1,21.81,0
+reach_back,V + oracle,10,1,14,1,1,22.0,0
+reach_back,V + oracle,10,1,15,1,1,22.34,0
+grab_handle,oracle,10,1,0,1,1,22.09,0
+grab_handle,oracle,10,1,1,1,1,21.81,0
+grab_handle,oracle,10,1,2,1,1,21.99,0
+grab_handle,oracle,10,1,3,1,1,22.0,0
+grab_handle,oracle,10,1,4,1,1,22.0,0
+grab_handle,oracle,10,1,5,1,1,22.0,0
+grab_handle,oracle,10,1,6,1,1,21.98,0
+grab_handle,oracle,10,1,7,1,1,22.0,0
+grab_handle,oracle,10,1,8,1,1,21.92,0
+grab_handle,oracle,10,1,9,1,1,22.0,0
+grab_handle,oracle,10,1,10,1,1,21.82,0
+grab_handle,oracle,10,1,11,1,1,21.97,0
+grab_handle,oracle,10,1,12,1,1,21.82,0
+grab_handle,oracle,10,1,13,1,1,21.84,0
+grab_handle,oracle,10,1,14,1,1,21.98,0
+grab_handle,oracle,10,1,15,1,1,21.96,0
+grab_handle,V + oracle,10,1,0,1,1,22.0,0
+grab_handle,V + oracle,10,1,1,1,1,22.17,0
+grab_handle,V + oracle,10,1,2,1,1,21.86,0
+grab_handle,V + oracle,10,1,3,1,1,22.0,0
+grab_handle,V + oracle,10,1,4,1,1,21.95,0
+grab_handle,V + oracle,10,1,5,1,1,22.0,0
+grab_handle,V + oracle,10,1,6,1,1,22.0,0
+grab_handle,V + oracle,10,1,7,1,1,22.0,0
+grab_handle,V + oracle,10,1,8,1,1,22.0,0
+grab_handle,V + oracle,10,1,9,1,1,21.91,0
+grab_handle,V + oracle,10,1,10,1,1,22.0,0
+grab_handle,V + oracle,10,1,11,1,1,21.88,0
+grab_handle,V + oracle,10,1,12,1,1,21.99,0
+grab_handle,V + oracle,10,1,13,1,1,21.81,0
+grab_handle,V + oracle,10,1,14,1,1,22.0,0
+grab_handle,V + oracle,10,1,15,1,1,22.34,0
+halfway,oracle,10,1,0,1,1,11.97,0
+halfway,oracle,10,1,1,1,1,10.82,0
+halfway,oracle,10,1,2,1,1,11.04,0
+halfway,oracle,10,1,3,1,1,10.61,0
+halfway,oracle,10,1,4,1,1,11.13,0
+halfway,oracle,10,1,5,1,1,11.18,0
+halfway,oracle,10,1,6,1,1,11.37,0
+halfway,oracle,10,1,7,1,1,11.06,0
+halfway,oracle,10,1,8,0,0,1.52,0
+halfway,oracle,10,1,9,1,1,10.7,0
+halfway,oracle,10,1,10,1,1,10.83,0
+halfway,oracle,10,1,11,1,1,12.35,0
+halfway,oracle,10,1,12,1,1,11.14,0
+halfway,oracle,10,1,13,1,1,11.01,0
+halfway,oracle,10,1,14,1,1,11.39,0
+halfway,oracle,10,1,15,1,1,11.03,0
+halfway,V + oracle,10,1,0,1,1,10.92,0
+halfway,V + oracle,10,1,1,1,1,10.44,0
+halfway,V + oracle,10,1,2,1,1,12.17,0
+halfway,V + oracle,10,1,3,1,1,12.01,0
+halfway,V + oracle,10,1,4,1,1,11.36,0
+halfway,V + oracle,10,1,5,1,1,11.46,0
+halfway,V + oracle,10,1,6,1,1,11.94,0
+halfway,V + oracle,10,1,7,1,1,11.38,0
+halfway,V + oracle,10,1,8,1,1,12.66,0
+halfway,V + oracle,10,1,9,1,1,12.61,0
+halfway,V + oracle,10,1,10,1,1,12.3,0
+halfway,V + oracle,10,1,11,1,1,8.43,0
+halfway,V + oracle,10,1,12,1,1,11.94,0
+halfway,V + oracle,10,1,13,1,1,12.29,0
+halfway,V + oracle,10,1,14,1,1,8.22,0
+halfway,V + oracle,10,1,15,1,1,11.58,0
+three_quarters,oracle,10,1,0,1,1,16.29,0
+three_quarters,oracle,10,1,1,1,1,16.53,1
+three_quarters,oracle,10,1,2,1,1,16.3,0
+three_quarters,oracle,10,1,3,1,1,16.96,0
+three_quarters,oracle,10,1,4,1,1,16.1,0
+three_quarters,oracle,10,1,5,1,1,16.2,0
+three_quarters,oracle,10,1,6,1,1,17.0,0
+three_quarters,oracle,10,1,7,1,1,16.72,0
+three_quarters,oracle,10,1,8,0,0,0.78,0
+three_quarters,oracle,10,1,9,1,1,16.42,0
+three_quarters,oracle,10,1,10,1,1,16.7,0
+three_quarters,oracle,10,1,11,1,1,14.83,0
+three_quarters,oracle,10,1,12,1,1,16.98,0
+three_quarters,oracle,10,1,13,1,1,16.5,0
+three_quarters,oracle,10,1,14,1,1,16.16,0
+three_quarters,oracle,10,1,15,1,1,16.51,0
+three_quarters,V + oracle,10,1,0,1,1,18.38,0
+three_quarters,V + oracle,10,1,1,1,1,17.06,0
+three_quarters,V + oracle,10,1,2,1,1,18.28,0
+three_quarters,V + oracle,10,1,3,1,1,16.63,0
+three_quarters,V + oracle,10,1,4,1,1,16.63,0
+three_quarters,V + oracle,10,1,5,1,1,16.38,0
+three_quarters,V + oracle,10,1,6,1,1,16.63,0
+three_quarters,V + oracle,10,1,7,1,1,16.85,0
+three_quarters,V + oracle,10,1,8,1,1,17.24,0
+three_quarters,V + oracle,10,1,9,1,1,16.92,0
+three_quarters,V + oracle,10,1,10,1,1,17.79,0
+three_quarters,V + oracle,10,1,11,1,1,16.87,0
+three_quarters,V + oracle,10,1,12,1,1,17.24,0
+three_quarters,V + oracle,10,1,13,1,1,16.89,0
+three_quarters,V + oracle,10,1,14,1,1,17.17,0
+three_quarters,V + oracle,10,1,15,1,1,17.47,0
+cm_15,oracle,10,1,0,1,1,15.25,0
+cm_15,oracle,10,1,1,1,1,15.12,0
+cm_15,oracle,10,1,2,1,1,14.62,0
+cm_15,oracle,10,1,3,1,1,14.96,0
+cm_15,oracle,10,1,4,1,1,14.2,0
+cm_15,oracle,10,1,5,1,1,13.1,0
+cm_15,oracle,10,1,6,1,1,14.62,0
+cm_15,oracle,10,1,7,1,1,15.35,0
+cm_15,oracle,10,1,8,0,0,1.59,0
+cm_15,oracle,10,1,9,1,1,14.76,0
+cm_15,oracle,10,1,10,1,1,14.92,0
+cm_15,oracle,10,1,11,1,1,15.03,0
+cm_15,oracle,10,1,12,1,1,14.77,0
+cm_15,oracle,10,1,13,1,1,14.71,0
+cm_15,oracle,10,1,14,1,1,15.74,0
+cm_15,oracle,10,1,15,1,1,14.8,0
+cm_15,V + oracle,10,1,0,1,1,14.86,0
+cm_15,V + oracle,10,1,1,1,1,14.45,0
+cm_15,V + oracle,10,1,2,1,1,16.0,0
+cm_15,V + oracle,10,1,3,1,1,16.32,0
+cm_15,V + oracle,10,1,4,1,1,13.17,0
+cm_15,V + oracle,10,1,5,1,1,14.12,0
+cm_15,V + oracle,10,1,6,1,1,15.45,0
+cm_15,V + oracle,10,1,7,1,1,16.31,0
+cm_15,V + oracle,10,1,8,1,1,15.84,0
+cm_15,V + oracle,10,1,9,1,1,15.27,0
+cm_15,V + oracle,10,1,10,1,1,15.89,0
+cm_15,V + oracle,10,1,11,1,1,16.02,0
+cm_15,V + oracle,10,1,12,1,1,15.62,0
+cm_15,V + oracle,10,1,13,1,1,15.27,0
+cm_15,V + oracle,10,1,14,1,1,16.8,0
+cm_15,V + oracle,10,1,15,1,1,15.0,0
+cm_11,oracle,10,1,0,1,1,11.97,0
+cm_11,oracle,10,1,1,1,1,10.82,0
+cm_11,oracle,10,1,2,1,1,11.04,0
+cm_11,oracle,10,1,3,1,1,10.61,0
+cm_11,oracle,10,1,4,1,1,11.13,0
+cm_11,oracle,10,1,5,1,1,11.18,0
+cm_11,oracle,10,1,6,1,1,11.37,0
+cm_11,oracle,10,1,7,1,1,11.06,0
+cm_11,oracle,10,1,8,0,0,1.52,0
+cm_11,oracle,10,1,9,1,1,10.7,0
+cm_11,oracle,10,1,10,1,1,10.83,0
+cm_11,oracle,10,1,11,1,1,12.35,0
+cm_11,oracle,10,1,12,1,1,11.14,0
+cm_11,oracle,10,1,13,1,1,11.01,0
+cm_11,oracle,10,1,14,1,1,11.39,0
+cm_11,oracle,10,1,15,1,1,11.03,0
+cm_11,V + oracle,10,1,0,1,1,10.92,0
+cm_11,V + oracle,10,1,1,1,1,10.44,0
+cm_11,V + oracle,10,1,2,1,1,12.17,0
+cm_11,V + oracle,10,1,3,1,1,12.01,0
+cm_11,V + oracle,10,1,4,1,1,11.36,0
+cm_11,V + oracle,10,1,5,1,1,11.46,0
+cm_11,V + oracle,10,1,6,1,1,11.94,0
+cm_11,V + oracle,10,1,7,1,1,11.38,0
+cm_11,V + oracle,10,1,8,1,1,12.66,0
+cm_11,V + oracle,10,1,9,1,1,12.61,0
+cm_11,V + oracle,10,1,10,1,1,12.3,0
+cm_11,V + oracle,10,1,11,1,1,8.43,0
+cm_11,V + oracle,10,1,12,1,1,11.94,0
+cm_11,V + oracle,10,1,13,1,1,12.29,0
+cm_11,V + oracle,10,1,14,1,1,8.22,0
+cm_11,V + oracle,10,1,15,1,1,11.58,0
+most,oracle,10,1,0,1,1,17.42,0
+most,oracle,10,1,1,1,1,17.78,0
+most,oracle,10,1,2,1,1,17.32,0
+most,oracle,10,1,3,1,1,18.1,0
+most,oracle,10,1,4,1,1,17.49,0
+most,oracle,10,1,5,1,1,18.02,0
+most,oracle,10,1,6,1,1,17.15,0
+most,oracle,10,1,7,1,1,18.03,0
+most,oracle,10,1,8,0,0,0.78,0
+most,oracle,10,1,9,1,1,17.57,0
+most,oracle,10,1,10,1,1,17.39,0
+most,oracle,10,1,11,1,1,17.41,0
+most,oracle,10,1,12,1,1,17.79,0
+most,oracle,10,1,13,1,1,17.56,0
+most,oracle,10,1,14,1,1,17.54,0
+most,oracle,10,1,15,1,1,17.81,0
+most,V + oracle,10,1,0,1,1,18.58,0
+most,V + oracle,10,1,1,1,1,19.5,0
+most,V + oracle,10,1,2,1,1,18.2,0
+most,V + oracle,10,1,3,1,1,17.87,0
+most,V + oracle,10,1,4,1,1,18.23,0
+most,V + oracle,10,1,5,1,1,18.88,0
+most,V + oracle,10,1,6,1,1,17.47,0
+most,V + oracle,10,1,7,1,1,17.85,0
+most,V + oracle,10,1,8,1,1,18.38,0
+most,V + oracle,10,1,9,1,1,18.19,0
+most,V + oracle,10,1,10,1,1,18.11,0
+most,V + oracle,10,1,11,1,1,17.95,0
+most,V + oracle,10,1,12,1,1,18.09,0
+most,V + oracle,10,1,13,1,1,16.82,0
+most,V + oracle,10,1,14,1,1,17.71,0
+most,V + oracle,10,1,15,1,1,18.08,0

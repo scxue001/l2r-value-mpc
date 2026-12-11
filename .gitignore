@@ -9,6 +9,9 @@ results/**
 # task B, three value seeds: per-episode outcomes and the paired tables
 !results/open_seeds/parts/*/episodes.csv
 !results/open_seeds/paired.md
+# task B, LLM-written rewards: per-cell and per-episode outcomes
+!results/open_llm/*/results.csv
+!results/open_llm/*/episodes.csv
 checkpoints/
 .DS_Store
 *.pdf
