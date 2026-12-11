@@ -863,6 +863,13 @@ Task B with LLM-written rewards (needs `uv pip install --python .venv/bin/python
 .venv/bin/python scripts/compare_open_llm.py --translations data/translations/open_direct_claude-opus-5-5.json --horizons 3,5
 ```
 
+On the cluster, `hpc/compare_open_llm.sbatch` runs `compare_open_llm.py` as an array: task 0 runs `oracle` and `V + oracle` once, and task k runs `LLM` and `V + LLM` for the k-th translation file (by default every `data/translations/open_*.json`; `RLOC_LLM_FILES` picks others). All cells use the same seed, so episodes pair across files:
+
+```bash
+bash hpc/compare_open_llm.sbatch list                                        # cells and the --array range
+sbatch --array=0-<N> -A <account> -p <partition> --dependency=afterok:<train jobid> hpc/compare_open_llm.sbatch
+```
+
 * Task B settings live in `configs/panda_drawer_open.yaml`. `compare_open.py` runs goal only, L2R, staged shaping (hand-written stage logic: reach the handle, close on it, then let the drawer term pull) and the two "V + …" controllers; `--merge DIR...` combines partial runs as for task A. `run_open.py` and `compare_open.py` take `--require-grasp` to also require the handle held; `--trace` saves the trajectories and controls.
 
 Task C (Panda):
@@ -1048,7 +1055,8 @@ configs/            keydoor.yaml, panda_push.yaml, panda_drawer_open.yaml, panda
                     llm.yaml (model profiles for the reward translator)
 docs/media/         short demo videos of task A
 hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge;
-                    task B: train_value_open.sbatch (RLOC_TRAIN_SEED), eval_open_seeds.sbatch for the three-seed comparison;
+                    task B: train_value_open.sbatch (RLOC_TRAIN_SEED), eval_open_seeds.sbatch for the three-seed comparison,
+                    compare_open_llm.sbatch for the LLM-written rewards;
                     task C: train_place_v2.sbatch for the retraining arms, compare_place.sbatch for one cell per array task)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
                     train_value_l2r.py, compare_l2r.py,
