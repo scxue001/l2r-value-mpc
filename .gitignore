@@ -14,6 +14,8 @@ results/**
 !results/open_llm/*/episodes.csv
 !results/open_llm_palm0/*/results.csv
 !results/open_llm_palm0/*/episodes.csv
+!results/push_llm/*/results.csv
+!results/push_llm/*/episodes.csv
 checkpoints/
 .DS_Store
 *.pdf

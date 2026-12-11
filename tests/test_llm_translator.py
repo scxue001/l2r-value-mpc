@@ -1,5 +1,7 @@
 """Reward translator: parsing, validation against the value's support, psi, prompts (no API calls)."""
 
+import math
+
 import pytest
 import torch
 
@@ -323,3 +325,129 @@ def test_web_cli_round_trip(tmp_path, items):
     r = run("--import-web", str(d), "--model", "m", "--out", str(out), "--instructions", str(changed), "--force")
     assert r.returncode == 0, r.stderr
     assert json.loads(out.read_text())["meta"]["prompt_changed_since_export"]
+
+
+# -- task A: push the block by an offset ----------------------------------------- #
+@pytest.fixture(scope="module")
+def push_cfg():
+    return load_config(ROOT / "configs/panda_push.yaml")
+
+
+@pytest.fixture(scope="module")
+def push(push_cfg):
+    return make_task("push", push_cfg)
+
+
+@pytest.fixture(scope="module")
+def push_items():
+    import yaml
+
+    with open(ROOT / "data/instructions/push.yaml") as f:
+        return yaml.safe_load(f)["instructions"]
+
+
+def test_push_ok_goal_only_and_l2r(push):
+    c = push.check(block("set_block_target_offset(0, 15)"))
+    assert c.status == "ok" and c.reading.weights == {"block_to_target": 5.0}
+    assert push.offset_cm(c.reading) == (0.0, 15.0)
+    c = push.check(block('set_block_target_offset(dx_cm=-10.6, dy_cm=10.6, weight=4)',
+                         'set_l2_distance_reward("block", "palm", 3)'))
+    assert c.status == "ok" and c.reading.weights == {"block_to_target": 4.0, "palm_to_block": 3.0}
+
+
+@pytest.mark.parametrize("lines,needle", [
+    (["set_block_target_offset(0, 3)"], "offset length 3.0 cm"),
+    (["set_block_target_offset(40, 0)"], "offset length 40.0 cm"),
+    (["set_block_target_offset(0, 15, weight=10)"], "target weight 10"),
+    (["set_block_target_offset(0, 15)", 'set_l2_distance_reward("palm", "block", 1)'], "palm-block weight 1"),
+    (['set_l2_distance_reward("palm", "block")'], "is required"),
+])
+def test_push_out_of_support(push, lines, needle):
+    c = push.check(block(*lines))
+    assert c.status == "out_of_support" and any(needle in e for e in c.errors), c.errors
+
+
+@pytest.mark.parametrize("lines", [
+    ['set_l2_distance_reward("palm", "target")'],
+    ["set_block_target_offset(0, 15)", "set_block_target_offset(15, 0)"],
+    ['set_block_target_offset("left", 15)'],
+    ['set_joint_fraction_reward("drawer", 0.5)'],
+])
+def test_push_invalid(push, lines):
+    assert push.check(block(*lines)).status == "invalid"
+
+
+def test_push_support_matches_value_sampler(push_cfg, push):
+    vc = push_cfg["value"]
+    assert push.target_weight == tuple(vc["target_weight_range"])
+    assert push.palm_weight == tuple(vc["palm_weight_range"])
+    assert push.holdout_box == {k: tuple(v) for k, v in vc["holdout_box"].items()}
+    assert push.distance == tuple(100 * d for d in push_cfg["env"]["goal_dist"])
+
+
+def test_push_psi_matches_hand_written(push_cfg, push):
+    from rloc.envs.panda_push import PandaPush, PandaPushConfig
+    from rloc.eval.arm import make_push_psi
+
+    env, reward = PandaPush(PandaPushConfig()), PandaPush.default_reward()
+    xy = torch.tensor([[0.50, 0.00], [0.60, -0.10]])
+    for name in ("goal_only", "l2r"):
+        spec = push_cfg["reward"][name]
+        reading = Reading({k: float(spec[k]) for k in ("block_to_target", "palm_to_block") if spec.get(k)},
+                          {"block_to_target.dx": 10.0, "block_to_target.dy": -5.0})
+        want = make_push_psi(env, reward, xy + torch.tensor([0.10, -0.05]), spec)
+        assert torch.allclose(push.psi(reading, xy), want)
+    assert torch.allclose(push.psi(push.oracle(10.0, -5.0), xy),
+                          make_push_psi(env, reward, xy + torch.tensor([0.10, -0.05]), push_cfg["reward"]["goal_only"]))
+    env.close()
+
+
+def test_push_target_in_support(push):
+    t = torch.tensor([[0.50, 0.00], [0.70, 0.20], [0.30, 0.00], [0.50, 0.35]])
+    assert push.target_in_support(t).tolist() == [True, False, False, False]  # held-out box, too close, off the side
+
+
+def test_offset_errors_separate_distance_and_direction():
+    from rloc.llm.tasks import offset_errors
+
+    e = offset_errors((15.0, 0.0), (0.0, 15.0))  # swapped axes
+    assert e["direction"] == pytest.approx(90) and e["distance"] == pytest.approx(0)
+    e = offset_errors((0.0, -15.0), (0.0, 15.0))  # wrong sign
+    assert e["direction"] == pytest.approx(180) and e["target"] == pytest.approx(30)
+    e = offset_errors((0.0, 20.0), (0.0, 15.0))
+    assert e["direction"] == pytest.approx(0) and e["distance"] == pytest.approx(5)
+
+
+def test_push_summary(push):
+    replies = [block("set_block_target_offset(0, 15)"), block("set_block_target_offset(0, 15)"),
+               block("set_block_target_offset(15, 0)"), "no code"]
+    client = FakeClient(replies)
+    samples = [translate(push, client, "left 15", "direct", retry=False) for _ in range(4)]
+    s = summarize({"id": "left_15", "truth": {"dx": 0.0, "dy": 15.0}, "samples": samples}, push)
+    assert s["truth_dy_cm"] == 15.0 and s["modal_dy_cm"] == 15.0 and s["agreement"] == 0.5
+    assert s["mean_target_error_cm"] == pytest.approx(math.hypot(15, 15) / 3)
+    assert s["mean_direction_error_deg"] == pytest.approx(30)
+    assert s["invalid"] == 0.25 and s["palm_term_rate"] == 0.0
+
+
+def test_push_export_holds_no_ground_truth(push, push_items):
+    from rloc.llm.web import export_web
+
+    files, manifest = export_web(push, push_items, "per_instruction")
+    text = "\n".join(files.values())
+    for leak in ("truth", "expect", "in_support", "15.24", "14.14", "reads it correctly", "no push answers"):
+        assert leak not in text, leak
+    assert manifest["ids"] == [it["id"] for it in push_items]
+    assert "Push the block 15 cm to the left." in files["left_15.md"] and "+y is left" in files["left_15.md"]
+
+
+def test_offset_episodes_fit_the_intended_target(push):
+    from rloc.envs.panda_push import PandaPush, PandaPushConfig
+    from rloc.eval.arm import sample_offset_episodes
+    from rloc.eval.common import seeded
+
+    env = PandaPush(PandaPushConfig())
+    off = torch.tensor([-0.12, 0.0])
+    x0 = sample_offset_episodes(env, off, 6, push.target_in_support, seeded(0), settle_steps=0)
+    assert x0.shape[0] == 6 and push.target_in_support(x0[:, env.sl_box_pos][:, :2] + off).all()
+    env.close()

@@ -153,3 +153,15 @@ def maybe_mkdir(path: Optional[Path]) -> Path:
     path = Path(path)
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+class ZeroTermValue:
+    """The value with one term of psi switched off: net(x, psi with that weight = 0)."""
+
+    def __init__(self, net, index: int):
+        self.net, self.index = net, index
+
+    def __call__(self, x, psi):
+        psi = psi.clone()
+        psi[..., self.index] = 0.0
+        return self.net(x, psi)

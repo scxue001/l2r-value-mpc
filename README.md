@@ -487,6 +487,25 @@ Success rises over the first 20 rounds and then stays between 44% and 69%; with 
 
 ![task A learning curve](results/push_value_ens/learning_curve.png)
 
+### Rewards written by an LLM (task A)
+
+The same translator as for task B ([Rewards written by an LLM](#rewards-written-by-an-llm)), with task A's functions (`PushTask` in `rloc/llm/tasks.py`). The instruction does not depend on the episode ("push the block 15 cm to the left"), but the block's start does, so the LLM writes the target **as an offset from where the block starts**, and each episode's target is block start + offset. One LLM reply then serves every episode of an instruction.
+
+| call | term | values the task is trained on |
+|---|---|---|
+| `set_block_target_offset(dx_cm, dy_cm, weight=5)` | `block_to_target` | required; weight 3–8; offset length √(dx² + dy²) 10–25 cm |
+| `set_l2_distance_reward("palm", "block", weight=5)` | `palm_to_block` | left out (weight 0), or weight 2–8 |
+
+* **Frame.** The prompt gives the robot's frame: +x forward (away from the robot), +y the robot's left. The fixed regularisers (`upright`, `table_contact`, `effort`) keep their goal-only weights.
+* **What is the value's support here.** The value was trained on targets anywhere in the goal box outside the held-out box, with no limit on the distance to the block. The 10–25 cm range is the task's: every demonstration and evaluation episode pushes that far. Whether a target lies on the trained part of the table depends on where the block starts, so it is checked per episode, not per reply.
+* **Error of a translation.** The `.csv` reports the target error in cm against the intended offset, split into a distance error (signed, + = too far) and a direction error in degrees. Swapped axes show up as 90°, a wrong sign as 180°.
+
+**Instructions** (`data/instructions/push.yaml`). Thirteen, each with the offset it asks for: one axis in cm ("15 cm to the left", "12 cm closer to you"), other units ("0.2 m forward", "6 inches to the right"), diagonals ("10 cm forward and 10 cm to the left", "diagonally back and to the right, 20 cm in total"), vague ("about a hand's width to the left", "a good distance to the right"), and three outside the trained range ("3 cm", "40 cm", "pick it up").
+
+**Closed loop** (`scripts/compare_push_llm.py`). The same four controllers as for task B (LLM, V + LLM, oracle = goal only with the intended offset, V + oracle), plus the `V(palm 0) + LLM` diagnostic on request. Each instruction gets its own 16 starts, drawn so that its intended target lies on the trained part of the table; rows pair across controllers and translation files, not across instructions. The LLM's own offset may still put a target outside it in some episodes; those are run and flagged (`target_in_support`). An episode is on target when the final block is within 2 cm of the intended target and upright. The value is `checkpoints/value_push_ens_r20.pt`, the one task A's results above use. A smoke check on two instructions at H = 5 gave V + oracle 11/16 on target for "15 cm to the left", in line with the 75% of V + goal only above. Each cell takes 50–75 s on the laptop, so a full run of one translation file (about 10 instructions, 4 controllers, H = 3, 5, 10) takes a few hours.
+
+Status: the translator, instructions, comparison script and tests are in place; no LLM replies for task A yet.
+
 ## Task B: open the drawer
 
 The Panda opens the drawer by its handle. Two stages: close the hand around the handle, then pull. The reward for "open the drawer" only says where the drawer should end up. The environment (`rloc/envs/panda_drawer_open.py`), a hand-written grasp-and-pull controller, scripted demonstrations and the value-iteration script are in place (`rloc/eval/drawer.py`, `scripts/*_open*.py`). With V, the goal-only reward opens the drawer at H = 5 instead of H = 10; the L2R reward already does at H = 3 without V. On 64 new starts per cell with three training seeds of the value, V lifts the goal-only reward at H = 3 from 0/64 to 50–56/64 for every seed, but stays below L2R and staged shaping there (63–64/64); see [Three training seeds](#three-training-seeds-of-the-value).
@@ -903,9 +922,11 @@ Task B with LLM-written rewards (needs `uv pip install --python .venv/bin/python
 .venv/bin/python scripts/translate.py --export-web                            # no API: prompts for a web chat UI
 .venv/bin/python scripts/translate.py --import-web data/web/open_direct_per_instruction --model "<model the UI showed>"
 .venv/bin/python scripts/compare_open_llm.py --translations data/translations/open_direct_claude-opus-5-5.json --horizons 3,5
+.venv/bin/python scripts/translate.py --task push --export-web                # task A: prompts for a web chat UI
+.venv/bin/python scripts/compare_push_llm.py --translations data/translations/push_direct_web_<model>.json --horizons 3,5,10
 ```
 
-On the cluster, `hpc/compare_open_llm.sbatch` runs `compare_open_llm.py` as an array: task 0 runs `oracle` and `V + oracle` once, and task k runs `LLM` and `V + LLM` for the k-th translation file (by default every `data/translations/open_*.json`; `RLOC_LLM_FILES` picks others). All cells use the same seed, so episodes pair across files:
+On the cluster, `hpc/compare_open_llm.sbatch` runs `compare_open_llm.py` as an array: task 0 runs `oracle` and `V + oracle` once, and task k runs `LLM` and `V + LLM` for the k-th translation file (by default every `data/translations/open_*.json`; `RLOC_LLM_FILES` picks others). `RLOC_LLM_TASK=push` runs task A instead (`compare_push_llm.py`, files `data/translations/push_*.json`, output `results/push_llm/`). All cells use the same seed, so episodes pair across files:
 
 ```bash
 bash hpc/compare_open_llm.sbatch list                                        # cells and the --array range
@@ -1112,19 +1133,19 @@ configs/            keydoor.yaml, panda_push.yaml, panda_drawer_open.yaml, panda
 docs/media/         short demo videos of task A
 hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge;
                     task B: train_value_open.sbatch (RLOC_TRAIN_SEED), eval_open_seeds.sbatch for the three-seed comparison,
-                    compare_open_llm.sbatch for the LLM-written rewards;
+                    compare_open_llm.sbatch for the LLM-written rewards (RLOC_LLM_TASK=push: task A);
                     task C: train_place_v2.sbatch for the retraining arms, compare_place.sbatch for one cell per array task)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
                     train_value_l2r.py, compare_l2r.py,
                     run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
-                    make_push_videos.py,
+                    make_push_videos.py, compare_push_llm.py (LLM-written rewards),
                     task B: run_open.py, collect_open_demos.py, train_value_open.py, compare_open.py, pair_open_runs.py,
                     translate.py, compare_open_llm.py, pair_open_llm.py,
                     task C: run_place.py, collect_place_demos.py, train_value_place.py, eval_place_snapshots.py,
                     check_place_selection.py, compare_place.py, time_place.py, merge_place_compare.py,
                     pair_place_runs.py, diagnose_place_value.py, ablate_place_rollouts.py, make_b_handoff.py
 data/               handoff_b_scripted_seed500.json: task B's end states, the starts of task C after task B
-                    instructions/open.yaml: task B instructions for the reward translator; translations/: its saved replies;
+                    instructions/open.yaml, push.yaml: task B and A instructions for the reward translator; translations/: its saved replies;
                     web/: prompts exported for web chat UIs and the replies pasted back (replies/*.md)
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
@@ -1138,4 +1159,4 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
 * Task B: running the reward translator against the API (both templates, with and without the ranges); acting on the `V(palm 0) + LLM` result (retrain V with more palm-weighted ψ near the handle, or condition it on the goal terms only); training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
-* The reward translator for task A (the target as an offset from the block, checked against the 10–25 cm range and the table box) and task C. Their ψ is hand-written for now, in the reward API's format.
+* Task A's reward translator: LLM replies (subagents or API) and the closed-loop runs. The reward translator for task C; its ψ is hand-written for now, in the reward API's format.

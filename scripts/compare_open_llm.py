@@ -52,7 +52,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from rloc.eval.common import ROOT, load_config, maybe_mkdir, seeded
+from rloc.eval.common import ROOT, ZeroTermValue, load_config, maybe_mkdir, seeded
 from rloc.eval.drawer import load_open_value, make_open_controller, make_open_envs, run_open_episodes
 from rloc.llm.tasks import Reading, make_task
 from rloc.llm.translate import modal_reading
@@ -64,18 +64,6 @@ PLANNER = {"LLM": "goal only", "oracle": "goal only", "V + LLM": "V + goal only"
            "V(palm 0) + LLM": "V + goal only"}
 COLORS = {"LLM": "tab:orange", "V + LLM": "tab:blue", "oracle": "tab:gray", "V + oracle": "tab:purple",
           "V(palm 0) + LLM": "tab:cyan"}
-
-
-class ZeroTermValue:
-    """The value with one term of psi switched off: net(x, psi with that weight = 0)."""
-
-    def __init__(self, net, index: int):
-        self.net, self.index = net, index
-
-    def __call__(self, x, psi):
-        psi = psi.clone()
-        psi[..., self.index] = 0.0
-        return self.net(x, psi)
 
 
 def write_csv(rows: list[dict], path: Path) -> None:

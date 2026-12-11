@@ -59,28 +59,34 @@ def modal_reading(samples: list[dict], status: str = "ok") -> tuple[Optional[Rea
     return next(r for r in readings if r.key() == key), n / len(samples)
 
 
-def summarize(entry: dict, target_term: str = "drawer_opening") -> dict:
-    """Per-instruction numbers over its samples: parse and support rates, agreement, target error."""
+def summarize(entry: dict, task: Optional[Task] = None) -> dict:
+    """Per-instruction numbers over its samples: parse and support rates, agreement, target error.
+
+    The truth, modal-target and error columns come from the task (task B's when ``task`` is None).
+    """
+    from rloc.llm.tasks import open_summary_columns
+
     samples = entry["samples"]
     n = len(samples)
     status = Counter(s["status"] for s in samples)
     first = Counter(s["attempts"][0]["status"] for s in samples)
     modal, agree = modal_reading(samples)
-    truth = entry.get("truth", {}).get("fraction")
-    errs = [abs(s["reading"]["targets"][target_term] - truth) for s in samples
-            if s["status"] == "ok" and truth is not None and target_term in s["reading"]["targets"]]
-    palm = [s["reading"]["weights"].get("palm_to_handle", 0) != 0 for s in samples if s["reading"]]
+    ok = [Reading.from_dict(s["reading"]) for s in samples if s["status"] == "ok"]
+    columns = task.summary_columns if task is not None else open_summary_columns
+    truth_cols, modal_cols, err_cols = columns(entry.get("truth", {}) or {}, modal, ok)
+    palm_term = task.palm_term if task is not None else "palm_to_handle"
+    palm = [s["reading"]["weights"].get(palm_term, 0) != 0 for s in samples if s["reading"]]
     return {
         "id": entry["id"],
-        "truth_fraction": truth,
+        **truth_cols,
         "samples": n,
         "ok": status["ok"] / n,
         "out_of_support": status["out_of_support"] / n,
         "invalid": status["invalid"] / n,
         "ok_first_try": first["ok"] / n,
         "agreement": agree,
-        "modal_fraction": modal.targets.get(target_term) if modal else None,
+        **modal_cols,
         "modal_weights": modal.weights if modal else None,
-        "mean_abs_fraction_error": sum(errs) / len(errs) if errs else None,
+        **err_cols,
         "palm_term_rate": sum(palm) / len(palm) if palm else None,
     }
