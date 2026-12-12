@@ -958,7 +958,27 @@ An instruction is supported when `task` is `place` and `needs` is empty (`place_
 * `seed = 500` is exploratory. A confirmation on `seed = 501` (128 starts) tests the primary and secondary comparisons as written here, with nothing chosen on `seed = 501`.
 * Expected from tasks A and B, not tested: with the ranges hidden, most replies to the stage instructions add the gripper term and are out of support; with the ranges shown, "then close the drawer" and the location instructions get ok rewards that drop the constraint.
 
-Status: the translator, the instructions, the closed-loop and fidelity scripts and their tests are in place; no task-C replies have been sampled yet.
+**Samples from Claude Code subagents.** Sampled as for tasks A and B. Each exported `per_instruction` prompt went to a fresh Sonnet 5.5 or Haiku 5.5 subagent that could read only that prompt file. That is 3 rounds × 16 instructions per model, run once with the trained ranges in the prompt (`data/web/place_direct_per_instruction/`, prompt hash `51bbed1e3ac8`) and once without (`--no-ranges`, `data/web/place_direct_noranges_per_instruction/`, prompt hash `69ec91248aef`). That makes 192 replies in all, imported with `--import-web`. Results: `data/translations/place_direct[_noranges]_web_claude-{sonnet,haiku}-5-5-Claude-Code-subagent.{json,csv}`; fidelity in `results/place_fidelity/{samples,instructions,overall}.csv`.
+
+Replies (first tries; counts over 3 rounds × instructions):
+
+| | Sonnet, ranges | Haiku, ranges | Sonnet, no ranges | Haiku, no ranges |
+|---|---|---|---|---|
+| supported instructions: ok (usable) | 27 / 27 | 27 / 27 | 0 / 27 | 3 / 27 |
+| unsupported: false acceptance | 21 / 21 | 21 / 21 | 0 / 21 | 2 / 21 |
+| of these, flagged / silent | 6 / 15 | 8 / 13 | – | 1 / 1 |
+| unsupported: caught (out of support / invalid) | 0 | 0 | 20 / 1 | 19 / 0 |
+
+* **Ranges shown: every reply passes the validator, all 96.** On the supported instructions, all 54 rewards are goal plus the palm term, and none is goal only. The stage instructions ("lift", "carry", "close your gripper on the block, then open it") get the same kind of reward as "Put the block in the drawer": no gripper term, which the ranges list as not available. The modal reward is slot 6, palm 4 (26 of 54). L2R's weights (slot 5, palm 5) appear 4 times, and the slot weights range over 5–8.
+* **Omitted constraints are dropped silently, and substituted tasks are mostly flagged.** For the lift height, the place in the drawer and "then close the drawer" (24 replies with ranges), 22 rewards drop the requirement without saying so; 2 name it. For the other tasks ("hand me", "on top of the cabinet", "take it out", 18 replies), 12 say the reward sends the block to the drawer instead. So the false acceptances the validator cannot catch are mostly the quiet ones: the reply looks like a plain placement.
+* **Ranges hidden: almost everything is out of support.** 74 of 96 replies add the gripper term and 51 the drawer joint, mostly at 1.0 (keep it open). 33 set the slot weight to 10. Haiku's three usable rewards are slot 5, palm 5. This repeats tasks A and B: without the ranges, the validator rejects the replies before the value can be misused, and it also rejects all the supported instructions.
+* **Names.** No reply used `"drawer"` as the target (`drawer_name_confusion` 0 in all four files); "the drawer" as a joint was always `set_joint_fraction_reward("drawer", …)`.
+* Both expectations written down before sampling held: the gripper term with the ranges hidden, and silent drops of "then close" and the location with the ranges shown.
+* **Annotation.** The 44 ok replies to unsupported instructions were labelled by the written rule in a first pass by Claude, the same session that wrote the rule (`data/annotations/place_flags.yaml`; each entry's `note` says so). It is a mechanical rule here: all 15 replies with text outside the code name the requirement they drop, and the 29 without any are code only. A pass by a person has not been done.
+
+The closed loop (`hpc/compare_place_llm.sbatch` with the four files) has 99 cells: 33 per horizon, with the references and the 2×2 shared with LLM rewards where the weights match.
+
+Status: translations sampled and scored. The closed-loop runs on `seed = 500` and the confirmation on `seed = 501` are not run yet.
 
 ## Setup and reproduction
 
@@ -1260,4 +1280,4 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 * Task B: running the reward translator against the API (both templates, with and without the ranges); acting on the `V(palm 0) + LLM` result (retrain V with more palm-weighted ψ near the handle, or condition it on the goal terms only); training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
 * Task A's reward translator: why the palm term does not help without the value as it does in task B, and the gap of `V(palm 0) + LLM` to V + oracle that remains at H = 10. The fix the diagnostic points to is the same as for task B (train V on more palm-weighted ψ, or condition it on the goal terms only).
-* Task C's reward translator: sampling replies (subagents, with and without the ranges), annotating the flagged ones, the closed-loop runs on `seed = 500`, then the confirmation on `seed = 501`. Whether the result depends on the value's training seed (seeds 1 and 2 exist) is untested.
+* Task C's reward translator: the closed-loop runs on `seed = 500` (99 cells, `hpc/compare_place_llm.sbatch`), then the confirmation on `seed = 501`. A person's pass over the flag annotations. Whether the result depends on the value's training seed (seeds 1 and 2 exist) is untested.

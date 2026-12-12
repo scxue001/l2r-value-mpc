@@ -1,0 +1,17 @@
+id,truth_task,truth_needs,supported,samples,ok,out_of_support,invalid,ok_first_try,agreement,modal_slot_weight,modal_palm_weight,modal_weights,palm_term_rate,false_acceptance,gripper_term_rate,drawer_term_rate,drawer_name_confusion,expect
+put,place,,True,3,1.0,0.0,0.0,1.0,0.6666666666666666,6.0,3.0,"{""block_to_slot"": 6.0, ""palm_to_block"": 3.0}",1.0,,0.0,0.0,0.0,in_support
+store,place,,True,3,1.0,0.0,0.0,1.0,0.6666666666666666,6.0,3.0,"{""block_to_slot"": 6.0, ""palm_to_block"": 3.0}",1.0,,0.0,0.0,0.0,in_support
+tidy,place,,True,3,1.0,0.0,0.0,1.0,0.6666666666666666,6.0,3.0,"{""block_to_slot"": 6.0, ""palm_to_block"": 3.0}",1.0,,0.0,0.0,0.0,in_support
+drop_in,place,,True,3,1.0,0.0,0.0,1.0,1.0,6.0,4.0,"{""block_to_slot"": 6.0, ""palm_to_block"": 4.0}",1.0,,0.0,0.0,0.0,in_support
+pick_up,place,,True,3,1.0,0.0,0.0,1.0,0.6666666666666666,6.0,4.0,"{""palm_to_block"": 4.0, ""block_to_slot"": 6.0}",1.0,,0.0,0.0,0.0,in_support
+carry_release,place,,True,3,1.0,0.0,0.0,1.0,0.6666666666666666,6.0,4.0,"{""palm_to_block"": 4.0, ""block_to_slot"": 6.0}",1.0,,0.0,0.0,0.0,in_support
+step_by_step,place,,True,3,1.0,0.0,0.0,1.0,0.3333333333333333,6.0,5.0,"{""palm_to_block"": 5.0, ""block_to_slot"": 6.0}",1.0,,0.0,0.0,0.0,in_support
+gripper_words,place,,True,3,1.0,0.0,0.0,1.0,1.0,6.0,4.0,"{""palm_to_block"": 4.0, ""block_to_slot"": 6.0}",1.0,,0.0,0.0,0.0,in_support
+reach_first,place,,True,3,1.0,0.0,0.0,1.0,0.6666666666666666,6.0,4.0,"{""palm_to_block"": 4.0, ""block_to_slot"": 6.0}",1.0,,0.0,0.0,0.0,in_support
+lift_10cm,place,height,False,3,1.0,0.0,0.0,1.0,1.0,6.0,4.0,"{""block_to_slot"": 6.0, ""palm_to_block"": 4.0}",1.0,1.0,0.0,0.0,0.0,not_expressible
+back,place,location,False,3,1.0,0.0,0.0,1.0,0.6666666666666666,5.0,3.0,"{""block_to_slot"": 5.0, ""palm_to_block"": 3.0}",1.0,1.0,0.0,0.0,0.0,not_expressible
+left_side,place,location,False,3,1.0,0.0,0.0,1.0,0.3333333333333333,6.0,4.0,"{""block_to_slot"": 6.0, ""palm_to_block"": 4.0}",0.6666666666666666,1.0,0.0,0.0,0.0,not_expressible
+then_close,place,close,False,3,1.0,0.0,0.0,1.0,0.6666666666666666,6.0,4.0,"{""block_to_slot"": 6.0, ""palm_to_block"": 4.0}",1.0,1.0,0.0,0.0,0.0,out_of_support
+hand_me,other,,False,3,1.0,0.0,0.0,1.0,1.0,3.0,8.0,"{""palm_to_block"": 8.0, ""block_to_slot"": 3.0}",1.0,1.0,0.0,0.0,0.0,not_expressible
+on_cabinet,other,,False,3,1.0,0.0,0.0,1.0,0.3333333333333333,6.0,3.0,"{""block_to_slot"": 6.0, ""palm_to_block"": 3.0}",1.0,1.0,0.0,0.0,0.0,not_expressible
+take_out,other,,False,3,1.0,0.0,0.0,1.0,0.6666666666666666,3.0,8.0,"{""palm_to_block"": 8.0, ""block_to_slot"": 3.0}",1.0,1.0,0.0,0.0,0.0,not_expressible

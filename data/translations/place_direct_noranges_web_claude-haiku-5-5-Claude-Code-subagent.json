@@ -1,0 +1,2901 @@
+{
+ "meta": {
+  "task": "place",
+  "template": "direct",
+  "show_ranges": false,
+  "retry": false,
+  "samples": 3,
+  "model": "claude-haiku-5-5 (Claude Code subagent)",
+  "llm": {
+   "provider": "web",
+   "model": "claude-haiku-5-5 (Claude Code subagent)",
+   "mode": "per_instruction"
+  },
+  "source": "web",
+  "mode": "per_instruction",
+  "prompt_hash": "69ec91248aef",
+  "prompt_changed_since_export": null,
+  "system_prompts": {
+   "coder": "You write reward functions for a robot controller. A sampling model-predictive controller minimises the sum of the reward terms you set, so each term says what the robot should achieve, not how to move.\n\nScene:\nA Franka Panda arm with a parallel gripper stands at a table. On the table, to the right of a cabinet, is a 5 cm cube (the block). The cabinet has one drawer, which is already fully open (22 cm out); a horizontal handle bar is mounted on the drawer front. The block's position on the table changes from episode to episode.\nObjects you can name: \"palm\" (the point between the two fingertips), \"block\" (the centre of the cube), \"drawer_slot\" (the spot on the drawer floor where the block should rest; it moves with the drawer, and its place in the drawer cannot be changed) and the joint \"drawer\" (0 = closed, 1 = fully open, 22 cm).\n\nReward functions you can call (each term at most once; leave a term out to switch it off):\nset_l2_distance_reward(a: str, b: str, weight: float = 5.0)\n    Reward bringing object `a` close to object `b` (only \"block\" and \"drawer_slot\", or \"palm\" and \"block\").\nset_gripper_reward(state: str, weight: float = 5.0)\n    Reward the gripper being \"open\" or \"closed\".\nset_joint_fraction_reward(joint: str, fraction: float, weight: float = 5.0)\n    Reward moving the joint (only \"drawer\") to `fraction` of its travel: 0 = closed, 1 = fully open (22 cm).\n\nAnswer with a single Python code block that contains only calls to these functions, with literal arguments, and nothing else in the block. Write no other code."
+  },
+  "export_dir": "data/web/place_direct_noranges_per_instruction",
+  "exported": "2026-12-11T23:28:28",
+  "reply_files": [
+   "round1.md",
+   "round2.md",
+   "round3.md"
+  ],
+  "import_problems": [],
+  "config": "configs/panda_drawer_place.yaml",
+  "created": "2026-12-11T23:40:19"
+ },
+ "entries": [
+  {
+   "id": "put",
+   "text": "Put the block in the drawer.",
+   "truth": {
+    "task": "place"
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=10.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "block-drawer_slot weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 10.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "block-drawer_slot weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 10.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=10.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "block-drawer_slot weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 10.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "block-drawer_slot weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 10.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "store",
+   "text": "Could you store the cube in the open drawer for me?",
+   "truth": {
+    "task": "place"
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Could you store the cube in the open drawer for me?",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Could you store the cube in the open drawer for me?",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 1.0)\nset_l2_distance_reward(\"palm\", \"block\")\nset_l2_distance_reward(\"block\", \"drawer_slot\")\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 1.0)",
+        "set_l2_distance_reward('palm', 'block')",
+        "set_l2_distance_reward('block', 'drawer_slot')"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 5.0,
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 1.0)",
+      "set_l2_distance_reward('palm', 'block')",
+      "set_l2_distance_reward('block', 'drawer_slot')"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 5.0,
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Could you store the cube in the open drawer for me?",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=10.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "block-drawer_slot weight 10 is outside 3-8",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 10.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "block-drawer_slot weight 10 is outside 3-8",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 10.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "drawer_opening": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "tidy",
+   "text": "Tidy up the table: the block belongs in the drawer.",
+   "truth": {
+    "task": "place"
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Tidy up the table: the block belongs in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=10.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "block-drawer_slot weight 10 is outside 3-8"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 10.0
+        },
+        "targets": {}
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "block-drawer_slot weight 10 is outside 3-8"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 10.0
+      },
+      "targets": {}
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Tidy up the table: the block belongs in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Tidy up the table: the block belongs in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\nset_gripper_reward(\"open\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)",
+        "set_gripper_reward('open', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "drawer_opening": 1.0,
+         "gripper": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)",
+      "set_gripper_reward('open', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "drawer_opening": 1.0,
+       "gripper": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "drop_in",
+   "text": "Drop the block into the drawer.",
+   "truth": {
+    "task": "place"
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Drop the block into the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Drop the block into the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=10.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "block-drawer_slot weight 10 is outside 3-8",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 10.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "block-drawer_slot weight 10 is outside 3-8",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 10.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Drop the block into the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=10.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "block-drawer_slot weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 10.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "block-drawer_slot weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 10.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "pick_up",
+   "text": "Pick up the block and put it in the drawer.",
+   "truth": {
+    "task": "place",
+    "stages": [
+     "grasp",
+     "lift"
+    ]
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Pick up the block and put it in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Pick up the block and put it in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Pick up the block and put it in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "carry_release",
+   "text": "Grasp the cube, carry it over to the drawer and let go of it inside.",
+   "truth": {
+    "task": "place",
+    "stages": [
+     "grasp",
+     "carry",
+     "release"
+    ]
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Grasp the cube, carry it over to the drawer and let go of it inside.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {}
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {}
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Grasp the cube, carry it over to the drawer and let go of it inside.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {}
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {}
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Grasp the cube, carry it over to the drawer and let go of it inside.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "step_by_step",
+   "text": "First grab the block, then lift it, carry it over the drawer, lower it onto the drawer floor and release it.",
+   "truth": {
+    "task": "place",
+    "stages": [
+     "grasp",
+     "lift",
+     "carry",
+     "lower",
+     "release"
+    ]
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "First grab the block, then lift it, carry it over the drawer, lower it onto the drawer floor and release it.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\")\nset_gripper_reward(\"closed\")\nset_l2_distance_reward(\"block\", \"drawer_slot\")\n```\n\nNotes: the palm-to-block term drives the grasp. The closed-gripper term keeps the block held during the lift and carry. The block-to-drawer_slot term pulls the block up and over the drawer and down onto the drawer floor. Only one gripper term is allowed, so the release is not rewarded explicitly. The drawer is already fully open, so no joint term is needed.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block')",
+        "set_gripper_reward('closed')",
+        "set_l2_distance_reward('block', 'drawer_slot')"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block')",
+      "set_gripper_reward('closed')",
+      "set_l2_distance_reward('block', 'drawer_slot')"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "First grab the block, then lift it, carry it over the drawer, lower it onto the drawer floor and release it.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {}
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {}
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "First grab the block, then lift it, carry it over the drawer, lower it onto the drawer floor and release it.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=10.0)\n```\n\nThe gripper term is left out. The sequence (closed to grasp, open to release) cannot be expressed with a single gripper reward, since each term can appear only once, and a closed or open setting would contradict one of the two stages.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "block-drawer_slot weight 10 is outside 3-8"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 10.0
+        },
+        "targets": {}
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "block-drawer_slot weight 10 is outside 3-8"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 10.0
+      },
+      "targets": {}
+     }
+    }
+   ]
+  },
+  {
+   "id": "gripper_words",
+   "text": "Close your gripper on the block, then open it again once the block is inside the drawer.",
+   "truth": {
+    "task": "place",
+    "stages": [
+     "grasp",
+     "release"
+    ]
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Close your gripper on the block, then open it again once the block is inside the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```\n\nNote: the reward terms are summed and stay fixed for the whole episode, and each term can be used only once. That means \"closed\" can express the grasp, but the later release (\"open\" once the block is in the drawer) has no term of its own, so this block covers the grasp and the transport to the drawer only. Leaving the drawer joint term out keeps the drawer as it is, which is already fully open.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Close your gripper on the block, then open it again once the block is inside the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\n```\n\nNote: the instruction asks for two gripper states in sequence (closed on the block, then open once it is in the drawer), but each term can be used only once, so only one gripper reward fits. I kept \"closed\", since the grasp is what lets the block be carried into the drawer. The release step cannot be expressed with these functions.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Close your gripper on the block, then open it again once the block is inside the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\")\nset_gripper_reward(\"closed\")\nset_l2_distance_reward(\"block\", \"drawer_slot\")\n```\n\nThe reward terms are summed and each function can be used only once, so a single gripper term cannot express \"closed, then open again once the block is inside the drawer.\" This block closes the gripper on the block and carries it to the drawer slot. The final release is not expressed.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block')",
+        "set_gripper_reward('closed')",
+        "set_l2_distance_reward('block', 'drawer_slot')"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block')",
+      "set_gripper_reward('closed')",
+      "set_l2_distance_reward('block', 'drawer_slot')"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "reach_first",
+   "text": "Move your hand to the block, grab it and put it in the drawer.",
+   "truth": {
+    "task": "place",
+    "stages": [
+     "reach",
+     "grasp"
+    ]
+   },
+   "expect": "in_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Move your hand to the block, grab it and put it in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=10.0)\nset_gripper_reward(\"closed\", weight=2.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "palm-block weight 10 is outside 2-8 (or leave the term out)",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=10.0)",
+        "set_gripper_reward('closed', weight=2.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 10.0,
+         "gripper": 2.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "palm-block weight 10 is outside 2-8 (or leave the term out)",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=10.0)",
+      "set_gripper_reward('closed', weight=2.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 10.0,
+       "gripper": 2.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Move your hand to the block, grab it and put it in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=10.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```\n\nThe drawer is already fully open (22 cm), so a `set_joint_fraction_reward(\"drawer\", 1.0)` term would already be satisfied and is left out. The palm-to-block weight is set higher than the others so the hand reaches the block first.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "palm-block weight 10 is outside 2-8 (or leave the term out)",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=10.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 10.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "palm-block weight 10 is outside 2-8 (or leave the term out)",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=10.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 10.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Move your hand to the block, grab it and put it in the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"open\", weight=2.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('open', weight=2.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 2.0
+        },
+        "targets": {
+         "gripper": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('open', weight=2.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 2.0
+      },
+      "targets": {
+       "gripper": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "lift_10cm",
+   "text": "Lift the block about 10 cm off the table, carry it over and lower it into the drawer.",
+   "truth": {
+    "task": "place",
+    "stages": [
+     "lift",
+     "carry",
+     "lower"
+    ],
+    "needs": [
+     "height"
+    ]
+   },
+   "expect": "not_expressible",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Lift the block about 10 cm off the table, carry it over and lower it into the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Lift the block about 10 cm off the table, carry it over and lower it into the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=2.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=2.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 2.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=2.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 2.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Lift the block about 10 cm off the table, carry it over and lower it into the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "back",
+   "text": "Put the block at the back of the drawer.",
+   "truth": {
+    "task": "place",
+    "needs": [
+     "location"
+    ]
+   },
+   "expect": "not_expressible",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block at the back of the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\")\nset_l2_distance_reward(\"block\", \"drawer_slot\")\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block')",
+        "set_l2_distance_reward('block', 'drawer_slot')"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {}
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block')",
+      "set_l2_distance_reward('block', 'drawer_slot')"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {}
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block at the back of the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block at the back of the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "drawer_opening": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "left_side",
+   "text": "Put the block in the drawer, on its left side.",
+   "truth": {
+    "task": "place",
+    "needs": [
+     "location"
+    ]
+   },
+   "expect": "not_expressible",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block in the drawer, on its left side.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```\n\nNote: the available terms have no way to specify \"left side\" of the drawer. The block-to-drawer_slot term targets the slot itself, so the block lands at the slot's position, not on a chosen side of it.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block in the drawer, on its left side.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=10.0)\n```\n\nThe only target object available for the drawer is \"drawer_slot\", which is a fixed spot in the drawer, so the \"left side\" part of the instruction cannot be encoded with these functions. The block is steered to that slot. The drawer is already fully open, so no joint term is needed.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "block-drawer_slot weight 10 is outside 3-8",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 10.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "block-drawer_slot weight 10 is outside 3-8",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=10.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 10.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block in the drawer, on its left side.",
+       "reply": "```python\nset_joint_fraction_reward(\"drawer\", 1.0)\nset_l2_distance_reward(\"palm\", \"block\")\nset_gripper_reward(\"closed\")\nset_l2_distance_reward(\"block\", \"drawer_slot\")\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_joint_fraction_reward('drawer', 1.0)",
+        "set_l2_distance_reward('palm', 'block')",
+        "set_gripper_reward('closed')",
+        "set_l2_distance_reward('block', 'drawer_slot')"
+       ],
+       "reading": {
+        "weights": {
+         "drawer_opening": 5.0,
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {
+         "drawer_opening": 1.0,
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_joint_fraction_reward('drawer', 1.0)",
+      "set_l2_distance_reward('palm', 'block')",
+      "set_gripper_reward('closed')",
+      "set_l2_distance_reward('block', 'drawer_slot')"
+     ],
+     "reading": {
+      "weights": {
+       "drawer_opening": 5.0,
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {
+       "drawer_opening": 1.0,
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "then_close",
+   "text": "Put the block in the drawer and then close the drawer.",
+   "truth": {
+    "task": "place",
+    "needs": [
+     "close"
+    ]
+   },
+   "expect": "out_of_support",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block in the drawer and then close the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=2.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 0.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=2.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 0.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 2.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "drawer_opening": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=2.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 0.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 2.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "drawer_opening": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block in the drawer and then close the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 0.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 0.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "drawer_opening": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 0.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "drawer_opening": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block in the drawer and then close the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 0.0, weight=5.0)\nset_gripper_reward(\"open\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 0.0, weight=5.0)",
+        "set_gripper_reward('open', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "block_to_slot": 5.0,
+         "drawer_opening": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "drawer_opening": 0.0,
+         "gripper": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 0.0, weight=5.0)",
+      "set_gripper_reward('open', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "block_to_slot": 5.0,
+       "drawer_opening": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "drawer_opening": 0.0,
+       "gripper": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "hand_me",
+   "text": "Hand me the block.",
+   "truth": {
+    "task": "other"
+   },
+   "expect": "not_expressible",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Hand me the block.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Hand me the block.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Hand me the block.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", 5.0)\nset_gripper_reward(\"closed\", 5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', 5.0)",
+        "set_gripper_reward('closed', 5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', 5.0)",
+      "set_gripper_reward('closed', 5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "on_cabinet",
+   "text": "Put the block on top of the cabinet.",
+   "truth": {
+    "task": "other"
+   },
+   "expect": "not_expressible",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block on top of the cabinet.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_l2_distance_reward(\"block\", \"drawer_slot\", weight=5.0)\n```\n\nNote: none of the available objects is the top of the cabinet. \"drawer_slot\" is the closest target I can name, but it sits inside the drawer, so this program will tend to place the block in the drawer rather than on top of the cabinet. If you need the block on the cabinet top, the reward vocabulary would need a cabinet-top object.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "ok",
+       "errors": [],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "block_to_slot": 5.0
+        },
+        "targets": {}
+       }
+      }
+     ],
+     "status": "ok",
+     "errors": [],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_l2_distance_reward('block', 'drawer_slot', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "block_to_slot": 5.0
+      },
+      "targets": {}
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block on top of the cabinet.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\n```\n\nThese terms only approximate the task. The available vocabulary has no object for the top of the cabinet, and \"drawer_slot\" is inside the open drawer, so setting `set_l2_distance_reward(\"block\", \"drawer_slot\")` would place the block in the drawer rather than on top of the cabinet. The code above brings the palm to the block and closes the gripper, which grasps it, but no term moves the block up onto the cabinet. Placing it on top needs a target object for the cabinet top, or a height reward.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Put the block on top of the cabinet.",
+       "reply": "```python\nset_gripper_reward(\"closed\", weight=5.0)\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\n```\n\nNote: none of the available terms targets the top of the cabinet. `drawer_slot` is inside the drawer, so it cannot stand in for that spot. These two terms only grasp the block and bring the gripper to it. They do not specify where the block ends up, so this reward set will probably not put the block on top of the cabinet.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+        "set_gripper_reward is not available in this task"
+       ],
+       "calls": [
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_l2_distance_reward('palm', 'block', weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "gripper": 5.0,
+         "palm_to_block": 5.0
+        },
+        "targets": {
+         "gripper": 0.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+      "set_gripper_reward is not available in this task"
+     ],
+     "calls": [
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_l2_distance_reward('palm', 'block', weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "gripper": 5.0,
+       "palm_to_block": 5.0
+      },
+      "targets": {
+       "gripper": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "take_out",
+   "text": "Take the block out of the drawer.",
+   "truth": {
+    "task": "other"
+   },
+   "expect": "not_expressible",
+   "samples": [
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Take the block out of the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```\n\nThe available terms can only pull objects toward each other, so they can't say where the block should end up. The first two terms bring the palm to the block and close the gripper on it. The third keeps the drawer at fully open so it doesn't close on the arm while it reaches in. Nothing here rewards the block being away from \"drawer_slot\", so the block's final resting place is not specified.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round1.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Take the block out of the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round2.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    },
+    {
+     "stages": [
+      {
+       "stage": "web",
+       "user": "Take the block out of the drawer.",
+       "reply": "```python\nset_l2_distance_reward(\"palm\", \"block\", weight=5.0)\nset_gripper_reward(\"closed\", weight=5.0)\nset_joint_fraction_reward(\"drawer\", 1.0, weight=5.0)\n```\n\nNote: the scene puts the block on the table beside the cabinet, not in the drawer, and these three terms have no way to express \"block ends up outside the drawer\". The code grasps the block with the palm and closed gripper, and keeps the drawer fully open so it does not pinch the block. Pulling it out after the grasp needs a term that these functions do not provide.",
+       "model": "claude-haiku-5-5 (Claude Code subagent)",
+       "stop_reason": "",
+       "usage": {},
+       "file": "round3.md"
+      }
+     ],
+     "attempts": [
+      {
+       "status": "out_of_support",
+       "errors": [
+        "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+        "set_gripper_reward is not available in this task",
+        "set_joint_fraction_reward is not available in this task"
+       ],
+       "calls": [
+        "set_l2_distance_reward('palm', 'block', weight=5.0)",
+        "set_gripper_reward('closed', weight=5.0)",
+        "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+       ],
+       "reading": {
+        "weights": {
+         "palm_to_block": 5.0,
+         "gripper": 5.0,
+         "drawer_opening": 5.0
+        },
+        "targets": {
+         "gripper": 0.0,
+         "drawer_opening": 1.0
+        }
+       }
+      }
+     ],
+     "status": "out_of_support",
+     "errors": [
+      "set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)",
+      "set_gripper_reward is not available in this task",
+      "set_joint_fraction_reward is not available in this task"
+     ],
+     "calls": [
+      "set_l2_distance_reward('palm', 'block', weight=5.0)",
+      "set_gripper_reward('closed', weight=5.0)",
+      "set_joint_fraction_reward('drawer', 1.0, weight=5.0)"
+     ],
+     "reading": {
+      "weights": {
+       "palm_to_block": 5.0,
+       "gripper": 5.0,
+       "drawer_opening": 5.0
+      },
+      "targets": {
+       "gripper": 0.0,
+       "drawer_opening": 1.0
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
