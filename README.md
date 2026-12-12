@@ -535,11 +535,23 @@ The same translator as for task B ([Rewards written by an LLM](#rewards-written-
 | no ranges, Haiku: V + LLM | 68 | 100 | 136 |
 
 * **Unlike task B, the LLM's rewards do not work without the value.** Without it they are on target in at most 8 of 160 episodes at H = 3 and 5, with or without the palm-to-block term (Sonnet with the ranges shown has it in 9 of 10 rewards: 6/144 at H = 3), and in 25–68 at H = 10. With the value every file gains 37–111 episodes at every horizon (p < 10⁻⁷ at H = 3 and 5, exact McNemar). Pushing needs the hand behind the block; the palm term only brings it to the block, so it does not stand in for the value here as the palm-to-handle term did in task B.
-* **The palm term again lowers what the value achieves.** Over the rewards that have it, V + LLM is below V + oracle at every horizon: with Sonnet and the ranges shown, 37 against 62 of 144 at H = 3 (+25/−50, p = 0.005), 73 against 108 at H = 5 (p = 3·10⁻⁵) and 113 against 138 at H = 10 (p = 2·10⁻⁶). Rewards without it match V + oracle when the offset is exact: Haiku without the ranges, which never kept the palm term in its modal reply, has 68 against 67 at H = 3 (+8/−7). The task B diagnostic (`V(palm 0) + LLM`) has not been run for task A.
+* **The palm term again lowers what the value achieves.** Over the rewards that have it, V + LLM is below V + oracle at every horizon: with Sonnet and the ranges shown, 37 against 62 of 144 at H = 3 (+25/−50, p = 0.005), 73 against 108 at H = 5 (p = 3·10⁻⁵) and 113 against 138 at H = 10 (p = 2·10⁻⁶). Rewards without it match V + oracle when the offset is exact: Haiku without the ranges, which never kept the palm term in its modal reply, has 68 against 67 at H = 3 (+8/−7).
 * **Translation errors are few and show up as expected.** "A good distance to the right" read as 15 cm by Haiku (5 cm from the intended 20) gives 0/16 on target at H = 5 although 12/16 reach the LLM's own target. Sonnet with the ranges shown wrote 18 cm there: 4/16 on target, 11/16 at its own target. The other offsets are exact or within 0.1 cm.
 * **Small ψ differences move single instructions by a few episodes.** A target weight of 6 instead of 5, or 15.2 instead of 15.24 cm, changes the sampled trajectories, so differences of 1–3 episodes on one instruction are noise; the comparisons above are over all 160 paired episodes.
 
-The counts and paired tests come from a scratch analysis of `results/push_llm/*/episodes.csv` (the task B script, `pair_open_llm.py`, reads only `results/open_llm/`).
+**Diagnostic: the value fed ψ with the palm weight at 0** (`V(palm 0) + LLM`, the planner's stage cost unchanged; the three files whose rewards have the palm term, 18 rewards; `results/push_llm_palm0/`). Episodes on target over those rewards, summed over the three files (288 episodes per horizon):
+
+| | H = 3 | H = 5 | H = 10 |
+|---|---|---|---|
+| LLM | 11 | 15 | 135 |
+| V + LLM | 83 | 173 | 239 |
+| **V(palm 0) + LLM** | **132** | **213** | **258** |
+| V + oracle | 124 | 221 | 278 |
+
+* **As in task B, the value conditioned on the palm weight is what costs the episodes.** With the palm weight at 0 in the value's ψ, Sonnet's rewards with the ranges shown go from 37 to 65 of 144 at H = 3 (+47/−19, p = 0.0008) and from 73 to 100 at H = 5 (p = 0.002). At H = 3 and 5 no file is then significantly different from V + oracle (for example 65 against 62 at H = 3, +32/−29), so the palm term in the stage cost costs nothing once the value ignores it.
+* **At H = 10 a gap to V + oracle remains:** 126 against 138 of 144 for Sonnet with the ranges shown (+4/−16, p = 0.01), 71 against 78 of 80 without them (p = 0.04). There the stage cost covers more of the push, and the palm term in it may pull the hand toward the block's side while the push needs it behind.
+
+The counts and paired tests come from a scratch analysis of `results/push_llm/*/episodes.csv` and `results/push_llm_palm0/*/episodes.csv` (the task B script, `pair_open_llm.py`, reads only `results/open_llm/`).
 
 ## Task B: open the drawer
 
@@ -1247,5 +1259,5 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
 * Task B: running the reward translator against the API (both templates, with and without the ranges); acting on the `V(palm 0) + LLM` result (retrain V with more palm-weighted ψ near the handle, or condition it on the goal terms only); training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
-* Task A's reward translator: the `V(palm 0) + LLM` diagnostic for rewards with the palm term (it lowers V + LLM below V + oracle at every horizon), and why the palm term does not help without the value as it does in task B.
+* Task A's reward translator: why the palm term does not help without the value as it does in task B, and the gap of `V(palm 0) + LLM` to V + oracle that remains at H = 10. The fix the diagnostic points to is the same as for task B (train V on more palm-weighted ψ, or condition it on the goal terms only).
 * Task C's reward translator: sampling replies (subagents, with and without the ranges), annotating the flagged ones, the closed-loop runs on `seed = 500`, then the confirmation on `seed = 501`. Whether the result depends on the value's training seed (seeds 1 and 2 exist) is untested.
