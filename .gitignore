@@ -18,6 +18,9 @@ results/**
 !results/push_llm/*/episodes.csv
 !results/push_llm_palm0/*/results.csv
 !results/push_llm_palm0/*/episodes.csv
+# task C, LLM-written rewards: cells, per-episode outcomes, comparisons, 2x2, reproduction check
+!results/place_llm/*.csv
+!results/place_llm/*/*.csv
 checkpoints/
 .DS_Store
 *.pdf

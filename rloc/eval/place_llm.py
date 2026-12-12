@@ -254,10 +254,11 @@ def reproduction(cell_episodes: dict[str, list[dict]], task: PlaceTask, referenc
     out = []
     by = {}
     for r in reference:
+        # other controllers of the sweep are not compared; "scripted" has no horizon (H is empty)
+        if r["controller"] not in REFERENCES or not str(r.get("H", "")).strip():
+            continue
         by.setdefault((r["controller"], int(r["H"])), {})[r["episode_id"]] = r
     for (name, H), ref in sorted(by.items()):
-        if name not in REFERENCES:
-            continue
         key = controller_cell(task, name, H).key
         if key not in cell_episodes:
             continue

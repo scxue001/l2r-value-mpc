@@ -208,7 +208,13 @@ def run_cells(args, cfg: dict, task, cells: dict[str, Cell], pending: list[str],
 def read_reference(paths: list[Path]) -> list[dict]:
     files = []
     for p in paths:
-        files += sorted(p.rglob("*.episodes.csv")) if p.is_dir() else [p]
+        if not p.exists():
+            sys.exit(f"--reference: {p} not found (the held-out sweep's cells folder, or its "
+                     "horizon_sweep.episodes.csv)")
+        found = sorted(p.rglob("*.episodes.csv")) if p.is_dir() else [p]
+        if not found:
+            sys.exit(f"--reference: no *.episodes.csv under {p}")
+        files += found
     rows = []
     for f in files:
         with open(f) as fh:

@@ -131,7 +131,9 @@ def test_reproduction_matches_by_episode_id(task):
     mine = {key: [episode(0, True, True), episode(1, False, False, progress="no_block_contact")]}
     ref = [{"controller": "L2R", "H": "5", "episode_id": "0000-x", "success": "True", "progress": "success"},
            {"controller": "L2R", "H": "5", "episode_id": "0001-x", "success": "True", "progress": "success"},
-           {"controller": "staged shaping", "H": "5", "episode_id": "0000-x", "success": "True", "progress": "success"}]
+           {"controller": "staged shaping", "H": "5", "episode_id": "0000-x", "success": "True", "progress": "success"},
+           # the merged sweep also has "scripted", with no horizon
+           {"controller": "scripted", "H": "", "episode_id": "0000-x", "success": "True", "progress": "success"}]
     (r,) = reproduction(mine, task, ref)
     assert (r["shared_episode_ids"], r["same_outcome"], r["different"]) == (2, 1, "1")
     assert (r["success_here"], r["success_before"]) == (1, 2)
