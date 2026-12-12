@@ -47,3 +47,10 @@ def test_stage_cost_value_and_broadcast():
     # batched psi with extra leading dims
     c2 = r.stage_cost(env, x[None].expand(3, 2, 3), u[None].expand(3, 2, 2), psi.expand(3, 2, -1))
     assert c2.shape == (3, 2) and torch.allclose(c2[1], expected)
+
+
+def test_weight_index_points_at_each_weight():
+    r = Reward({"goal": PositionTarget("point", 2), "near": Distance("point", "switch"), "effort": ControlEffort()})
+    psi = r.pack({"goal": {"weight": 3.0, "target": [0.1, 0.2]}, "near": {"weight": 7.0}, "effort": {"weight": 0.5}})
+    for name, w in (("goal", 3.0), ("near", 7.0), ("effort", 0.5)):
+        assert psi[r.weight_index(name)].item() == pytest.approx(w)

@@ -138,6 +138,10 @@ class Reward:
         self.psi_dim = offset
 
     # -- psi <-> dict -------------------------------------------------------- #
+    def weight_index(self, name: str) -> int:
+        """Index of term ``name``'s weight in psi."""
+        return self._slices[name][0]
+
     def pack(self, spec: Mapping[str, Mapping[str, object]], dtype=torch.float32) -> Tensor:
         """Build psi from ``{term: {"weight": w, <param>: value, ...}}``.
 

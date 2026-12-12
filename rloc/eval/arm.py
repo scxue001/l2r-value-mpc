@@ -239,3 +239,30 @@ def save_video(env: PandaPush, states: torch.Tensor, target_xy, path: str | Path
                width: int = 640, height: int = 480) -> None:
     """Render a state trajectory [T, nx] to an mp4/gif."""
     write_video(render_frames(env, states, target_xy, width, height), path, fps=fps)
+
+
+@torch.no_grad()
+def sample_offset_episodes(env: PandaPush, offset_xy, n: int, keep, generator: Optional[torch.Generator] = None,
+                           settle_steps: int = 10, tries: int = 200) -> torch.Tensor:
+    """n start states [n, nx] whose block start + ``offset_xy`` [2] (m) passes ``keep(targets [m, 2]) -> [m] bool``.
+
+    For instructions that push by a fixed offset: draws evaluation starts
+    (``sample_start_states``) and keeps those for which the intended target
+    lies where ``keep`` allows (e.g. the part of the table the value was
+    trained on), then lets the arm settle.
+    """
+    off = torch.as_tensor(offset_xy, dtype=torch.float32)
+    out, have = [], 0
+    for _ in range(tries):
+        x = env.sample_start_states(2 * n, generator, settle_steps=0)
+        ok = keep(x[:, env.sl_box_pos][:, :2] + off)
+        out.append(x[ok])
+        have += int(ok.sum())
+        if have >= n:
+            break
+    else:
+        raise RuntimeError(f"no start fits the offset {off.tolist()} often enough")
+    x0 = torch.cat(out)[:n]
+    for _ in range(settle_steps):
+        x0 = env.step(x0, torch.zeros(n, env.nu))
+    return x0

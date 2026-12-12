@@ -1,0 +1,19 @@
+instruction,controller,H,samples,ok,distinct_rewards,unconditional_success,conditional_success,conditional_block_contact,conditional_sustained_bilateral_contact,conditional_lifted,conditional_above_slot,conditional_in_drawer,conditional_released_in_drawer,conditional_dropped
+put,LLM,5,3,0,0,0.0,,,,,,,,
+put,V + LLM,5,3,0,0,0.0,,,,,,,,
+store,LLM,5,3,0,0,0.0,,,,,,,,
+store,V + LLM,5,3,0,0,0.0,,,,,,,,
+tidy,LLM,5,3,0,0,0.0,,,,,,,,
+tidy,V + LLM,5,3,0,0,0.0,,,,,,,,
+drop_in,LLM,5,3,0,0,0.0,,,,,,,,
+drop_in,V + LLM,5,3,0,0,0.0,,,,,,,,
+pick_up,LLM,5,3,0,0,0.0,,,,,,,,
+pick_up,V + LLM,5,3,0,0,0.0,,,,,,,,
+carry_release,LLM,5,3,2,1,0.015625,0.0234375,1.0,0.9609375,0.296875,0.03125,0.0234375,0.0234375,0.1328125
+carry_release,V + LLM,5,3,2,1,0.3177083333333333,0.4765625,0.9921875,0.6015625,0.5625,0.5,0.484375,0.4765625,0.0546875
+step_by_step,LLM,5,3,1,1,0.0078125,0.0234375,1.0,0.9609375,0.296875,0.03125,0.0234375,0.0234375,0.1328125
+step_by_step,V + LLM,5,3,1,1,0.15885416666666666,0.4765625,0.9921875,0.6015625,0.5625,0.5,0.484375,0.4765625,0.0546875
+gripper_words,LLM,5,3,0,0,0.0,,,,,,,,
+gripper_words,V + LLM,5,3,0,0,0.0,,,,,,,,
+reach_first,LLM,5,3,0,0,0.0,,,,,,,,
+reach_first,V + LLM,5,3,0,0,0.0,,,,,,,,

@@ -1,0 +1,385 @@
+instruction,controller,H,seed,episode,success,on_target,final_open_cm,grasped
+halfway,LLM,3,1,0,0,0,0.0,0
+halfway,LLM,3,1,1,0,0,0.0,0
+halfway,LLM,3,1,2,0,0,0.0,0
+halfway,LLM,3,1,3,0,0,0.0,0
+halfway,LLM,3,1,4,0,0,0.0,0
+halfway,LLM,3,1,5,0,0,0.0,0
+halfway,LLM,3,1,6,0,0,0.0,0
+halfway,LLM,3,1,7,0,0,0.0,0
+halfway,LLM,3,1,8,0,0,0.0,0
+halfway,LLM,3,1,9,0,0,0.0,0
+halfway,LLM,3,1,10,0,0,0.0,0
+halfway,LLM,3,1,11,0,0,0.0,0
+halfway,LLM,3,1,12,0,0,0.0,0
+halfway,LLM,3,1,13,0,0,0.0,0
+halfway,LLM,3,1,14,0,0,0.0,0
+halfway,LLM,3,1,15,0,0,0.0,0
+halfway,V + LLM,3,1,0,1,1,11.23,0
+halfway,V + LLM,3,1,1,1,1,11.58,0
+halfway,V + LLM,3,1,2,0,0,5.39,0
+halfway,V + LLM,3,1,3,0,0,0.08,0
+halfway,V + LLM,3,1,4,0,0,0.0,0
+halfway,V + LLM,3,1,5,1,1,11.42,0
+halfway,V + LLM,3,1,6,1,1,9.91,0
+halfway,V + LLM,3,1,7,1,1,9.67,0
+halfway,V + LLM,3,1,8,1,1,9.53,0
+halfway,V + LLM,3,1,9,0,0,2.18,0
+halfway,V + LLM,3,1,10,0,0,0.99,0
+halfway,V + LLM,3,1,11,1,1,10.28,0
+halfway,V + LLM,3,1,12,0,0,0.0,0
+halfway,V + LLM,3,1,13,0,0,0.0,0
+halfway,V + LLM,3,1,14,1,1,11.26,0
+halfway,V + LLM,3,1,15,1,1,10.14,0
+three_quarters,LLM,3,1,0,1,1,16.58,1
+three_quarters,LLM,3,1,1,1,1,14.15,1
+three_quarters,LLM,3,1,2,1,1,17.48,0
+three_quarters,LLM,3,1,3,1,1,16.24,0
+three_quarters,LLM,3,1,4,1,1,16.72,1
+three_quarters,LLM,3,1,5,1,1,16.82,1
+three_quarters,LLM,3,1,6,1,1,16.38,0
+three_quarters,LLM,3,1,7,1,1,16.9,0
+three_quarters,LLM,3,1,8,1,1,16.85,1
+three_quarters,LLM,3,1,9,1,0,13.44,0
+three_quarters,LLM,3,1,10,1,1,17.07,1
+three_quarters,LLM,3,1,11,1,0,0.0,1
+three_quarters,LLM,3,1,12,1,1,17.37,0
+three_quarters,LLM,3,1,13,1,1,15.54,1
+three_quarters,LLM,3,1,14,1,1,16.61,1
+three_quarters,LLM,3,1,15,1,1,17.38,1
+three_quarters,V + LLM,3,1,0,1,1,16.07,1
+three_quarters,V + LLM,3,1,1,0,0,0.13,0
+three_quarters,V + LLM,3,1,2,1,0,11.84,0
+three_quarters,V + LLM,3,1,3,0,0,0.0,0
+three_quarters,V + LLM,3,1,4,1,1,14.16,1
+three_quarters,V + LLM,3,1,5,1,0,6.32,0
+three_quarters,V + LLM,3,1,6,1,1,17.67,1
+three_quarters,V + LLM,3,1,7,1,1,15.28,1
+three_quarters,V + LLM,3,1,8,1,0,10.51,0
+three_quarters,V + LLM,3,1,9,1,1,16.86,1
+three_quarters,V + LLM,3,1,10,0,0,0.0,0
+three_quarters,V + LLM,3,1,11,1,0,12.24,1
+three_quarters,V + LLM,3,1,12,1,1,14.66,1
+three_quarters,V + LLM,3,1,13,1,1,18.62,1
+three_quarters,V + LLM,3,1,14,1,1,15.61,1
+three_quarters,V + LLM,3,1,15,1,1,16.5,0
+cm_11,LLM,3,1,0,0,0,0.0,0
+cm_11,LLM,3,1,1,0,0,0.0,0
+cm_11,LLM,3,1,2,0,0,0.0,0
+cm_11,LLM,3,1,3,0,0,0.0,0
+cm_11,LLM,3,1,4,0,0,0.0,0
+cm_11,LLM,3,1,5,0,0,0.0,0
+cm_11,LLM,3,1,6,0,0,0.0,0
+cm_11,LLM,3,1,7,0,0,0.0,0
+cm_11,LLM,3,1,8,0,0,0.0,0
+cm_11,LLM,3,1,9,0,0,0.0,0
+cm_11,LLM,3,1,10,0,0,0.0,0
+cm_11,LLM,3,1,11,0,0,0.0,0
+cm_11,LLM,3,1,12,0,0,0.0,0
+cm_11,LLM,3,1,13,0,0,0.0,0
+cm_11,LLM,3,1,14,0,0,0.0,0
+cm_11,LLM,3,1,15,0,0,0.0,0
+cm_11,V + LLM,3,1,0,1,1,11.23,0
+cm_11,V + LLM,3,1,1,1,1,11.58,0
+cm_11,V + LLM,3,1,2,0,0,5.39,0
+cm_11,V + LLM,3,1,3,0,0,0.08,0
+cm_11,V + LLM,3,1,4,0,0,0.0,0
+cm_11,V + LLM,3,1,5,1,1,11.42,0
+cm_11,V + LLM,3,1,6,1,1,9.91,0
+cm_11,V + LLM,3,1,7,1,1,9.67,0
+cm_11,V + LLM,3,1,8,1,1,9.53,0
+cm_11,V + LLM,3,1,9,0,0,2.18,0
+cm_11,V + LLM,3,1,10,0,0,0.99,0
+cm_11,V + LLM,3,1,11,1,1,10.28,0
+cm_11,V + LLM,3,1,12,0,0,0.0,0
+cm_11,V + LLM,3,1,13,0,0,0.0,0
+cm_11,V + LLM,3,1,14,1,1,11.26,0
+cm_11,V + LLM,3,1,15,1,1,10.14,0
+most,LLM,3,1,0,0,0,0.0,0
+most,LLM,3,1,1,0,0,0.0,0
+most,LLM,3,1,2,0,0,0.0,0
+most,LLM,3,1,3,0,0,0.0,0
+most,LLM,3,1,4,0,0,0.0,0
+most,LLM,3,1,5,0,0,0.0,0
+most,LLM,3,1,6,0,0,0.0,0
+most,LLM,3,1,7,0,0,0.0,0
+most,LLM,3,1,8,0,0,0.0,0
+most,LLM,3,1,9,0,0,0.0,0
+most,LLM,3,1,10,0,0,0.0,0
+most,LLM,3,1,11,0,0,0.0,0
+most,LLM,3,1,12,0,0,0.0,0
+most,LLM,3,1,13,0,0,0.0,0
+most,LLM,3,1,14,0,0,0.0,0
+most,LLM,3,1,15,0,0,0.0,0
+most,V + LLM,3,1,0,1,1,18.3,0
+most,V + LLM,3,1,1,1,1,16.35,0
+most,V + LLM,3,1,2,1,1,16.68,0
+most,V + LLM,3,1,3,1,1,16.54,0
+most,V + LLM,3,1,4,1,1,17.27,0
+most,V + LLM,3,1,5,1,1,19.49,0
+most,V + LLM,3,1,6,1,1,16.37,0
+most,V + LLM,3,1,7,1,1,16.38,0
+most,V + LLM,3,1,8,1,1,16.16,0
+most,V + LLM,3,1,9,1,1,17.0,0
+most,V + LLM,3,1,10,1,1,17.37,0
+most,V + LLM,3,1,11,0,0,2.31,0
+most,V + LLM,3,1,12,1,1,16.43,0
+most,V + LLM,3,1,13,1,1,15.05,0
+most,V + LLM,3,1,14,1,1,17.54,0
+most,V + LLM,3,1,15,1,1,20.01,0
+halfway,LLM,5,1,0,0,0,0.0,0
+halfway,LLM,5,1,1,0,0,0.0,0
+halfway,LLM,5,1,2,0,0,0.0,0
+halfway,LLM,5,1,3,0,0,0.0,0
+halfway,LLM,5,1,4,0,0,0.0,0
+halfway,LLM,5,1,5,0,0,0.0,0
+halfway,LLM,5,1,6,0,0,0.0,0
+halfway,LLM,5,1,7,0,0,0.0,0
+halfway,LLM,5,1,8,0,0,0.0,0
+halfway,LLM,5,1,9,0,0,0.0,0
+halfway,LLM,5,1,10,0,0,0.0,0
+halfway,LLM,5,1,11,0,0,0.0,0
+halfway,LLM,5,1,12,0,0,0.0,0
+halfway,LLM,5,1,13,0,0,0.0,0
+halfway,LLM,5,1,14,0,0,0.0,0
+halfway,LLM,5,1,15,0,0,0.0,0
+halfway,V + LLM,5,1,0,1,1,10.83,0
+halfway,V + LLM,5,1,1,1,1,11.46,0
+halfway,V + LLM,5,1,2,0,0,4.46,0
+halfway,V + LLM,5,1,3,1,1,12.7,0
+halfway,V + LLM,5,1,4,1,1,10.66,0
+halfway,V + LLM,5,1,5,0,0,5.91,0
+halfway,V + LLM,5,1,6,1,1,10.55,0
+halfway,V + LLM,5,1,7,1,1,9.74,0
+halfway,V + LLM,5,1,8,1,1,11.17,0
+halfway,V + LLM,5,1,9,1,1,10.49,0
+halfway,V + LLM,5,1,10,0,0,5.27,0
+halfway,V + LLM,5,1,11,1,1,10.79,0
+halfway,V + LLM,5,1,12,1,1,11.14,0
+halfway,V + LLM,5,1,13,1,1,12.16,0
+halfway,V + LLM,5,1,14,1,1,10.93,0
+halfway,V + LLM,5,1,15,1,1,11.97,0
+three_quarters,LLM,5,1,0,1,1,16.81,1
+three_quarters,LLM,5,1,1,1,1,16.63,1
+three_quarters,LLM,5,1,2,1,1,16.19,0
+three_quarters,LLM,5,1,3,1,1,16.54,1
+three_quarters,LLM,5,1,4,1,1,16.44,1
+three_quarters,LLM,5,1,5,1,1,16.51,1
+three_quarters,LLM,5,1,6,1,1,16.57,1
+three_quarters,LLM,5,1,7,1,1,18.27,1
+three_quarters,LLM,5,1,8,1,1,17.21,1
+three_quarters,LLM,5,1,9,1,1,16.37,0
+three_quarters,LLM,5,1,10,1,1,17.38,1
+three_quarters,LLM,5,1,11,1,1,16.05,1
+three_quarters,LLM,5,1,12,1,1,15.52,1
+three_quarters,LLM,5,1,13,1,1,17.25,1
+three_quarters,LLM,5,1,14,1,1,16.87,1
+three_quarters,LLM,5,1,15,1,1,17.12,1
+three_quarters,V + LLM,5,1,0,1,1,13.84,1
+three_quarters,V + LLM,5,1,1,1,1,17.49,1
+three_quarters,V + LLM,5,1,2,1,0,9.75,1
+three_quarters,V + LLM,5,1,3,1,1,15.72,1
+three_quarters,V + LLM,5,1,4,1,1,15.06,1
+three_quarters,V + LLM,5,1,5,1,1,14.46,0
+three_quarters,V + LLM,5,1,6,1,1,17.36,1
+three_quarters,V + LLM,5,1,7,1,0,13.12,1
+three_quarters,V + LLM,5,1,8,1,1,15.04,1
+three_quarters,V + LLM,5,1,9,1,1,13.77,1
+three_quarters,V + LLM,5,1,10,1,1,16.04,1
+three_quarters,V + LLM,5,1,11,1,1,15.0,1
+three_quarters,V + LLM,5,1,12,1,1,15.99,1
+three_quarters,V + LLM,5,1,13,1,1,16.34,1
+three_quarters,V + LLM,5,1,14,1,1,17.34,1
+three_quarters,V + LLM,5,1,15,1,1,14.86,1
+cm_11,LLM,5,1,0,0,0,0.0,0
+cm_11,LLM,5,1,1,0,0,0.0,0
+cm_11,LLM,5,1,2,0,0,0.0,0
+cm_11,LLM,5,1,3,0,0,0.0,0
+cm_11,LLM,5,1,4,0,0,0.0,0
+cm_11,LLM,5,1,5,0,0,0.0,0
+cm_11,LLM,5,1,6,0,0,0.0,0
+cm_11,LLM,5,1,7,0,0,0.0,0
+cm_11,LLM,5,1,8,0,0,0.0,0
+cm_11,LLM,5,1,9,0,0,0.0,0
+cm_11,LLM,5,1,10,0,0,0.0,0
+cm_11,LLM,5,1,11,0,0,0.0,0
+cm_11,LLM,5,1,12,0,0,0.0,0
+cm_11,LLM,5,1,13,0,0,0.0,0
+cm_11,LLM,5,1,14,0,0,0.0,0
+cm_11,LLM,5,1,15,0,0,0.0,0
+cm_11,V + LLM,5,1,0,1,1,10.83,0
+cm_11,V + LLM,5,1,1,1,1,11.46,0
+cm_11,V + LLM,5,1,2,0,0,4.46,0
+cm_11,V + LLM,5,1,3,1,1,12.7,0
+cm_11,V + LLM,5,1,4,1,1,10.66,0
+cm_11,V + LLM,5,1,5,0,0,5.91,0
+cm_11,V + LLM,5,1,6,1,1,10.55,0
+cm_11,V + LLM,5,1,7,1,1,9.74,0
+cm_11,V + LLM,5,1,8,1,1,11.17,0
+cm_11,V + LLM,5,1,9,1,1,10.49,0
+cm_11,V + LLM,5,1,10,0,0,5.27,0
+cm_11,V + LLM,5,1,11,1,1,10.79,0
+cm_11,V + LLM,5,1,12,1,1,11.14,0
+cm_11,V + LLM,5,1,13,1,1,12.16,0
+cm_11,V + LLM,5,1,14,1,1,10.93,0
+cm_11,V + LLM,5,1,15,1,1,11.97,0
+most,LLM,5,1,0,0,0,0.0,0
+most,LLM,5,1,1,0,0,0.0,0
+most,LLM,5,1,2,0,0,0.0,0
+most,LLM,5,1,3,0,0,0.0,0
+most,LLM,5,1,4,0,0,0.0,0
+most,LLM,5,1,5,0,0,0.0,0
+most,LLM,5,1,6,0,0,0.0,0
+most,LLM,5,1,7,0,0,0.0,0
+most,LLM,5,1,8,0,0,0.0,0
+most,LLM,5,1,9,0,0,0.0,0
+most,LLM,5,1,10,0,0,0.0,0
+most,LLM,5,1,11,0,0,0.0,0
+most,LLM,5,1,12,0,0,0.0,0
+most,LLM,5,1,13,0,0,0.0,0
+most,LLM,5,1,14,0,0,0.0,0
+most,LLM,5,1,15,0,0,0.0,0
+most,V + LLM,5,1,0,1,1,16.56,0
+most,V + LLM,5,1,1,1,1,17.02,0
+most,V + LLM,5,1,2,1,1,16.55,0
+most,V + LLM,5,1,3,1,1,16.65,0
+most,V + LLM,5,1,4,1,1,15.98,0
+most,V + LLM,5,1,5,1,1,14.64,0
+most,V + LLM,5,1,6,1,1,18.7,0
+most,V + LLM,5,1,7,1,1,16.16,0
+most,V + LLM,5,1,8,1,1,16.57,0
+most,V + LLM,5,1,9,1,1,17.03,0
+most,V + LLM,5,1,10,1,1,15.6,0
+most,V + LLM,5,1,11,1,1,17.13,0
+most,V + LLM,5,1,12,1,1,16.28,0
+most,V + LLM,5,1,13,1,1,16.68,0
+most,V + LLM,5,1,14,1,1,16.55,0
+most,V + LLM,5,1,15,1,1,16.42,0
+halfway,LLM,10,1,0,1,1,11.97,0
+halfway,LLM,10,1,1,1,1,10.82,0
+halfway,LLM,10,1,2,1,1,11.04,0
+halfway,LLM,10,1,3,1,1,10.61,0
+halfway,LLM,10,1,4,1,1,11.13,0
+halfway,LLM,10,1,5,1,1,11.18,0
+halfway,LLM,10,1,6,1,1,11.37,0
+halfway,LLM,10,1,7,1,1,11.06,0
+halfway,LLM,10,1,8,0,0,1.52,0
+halfway,LLM,10,1,9,1,1,10.7,0
+halfway,LLM,10,1,10,1,1,10.83,0
+halfway,LLM,10,1,11,1,1,12.35,0
+halfway,LLM,10,1,12,1,1,11.14,0
+halfway,LLM,10,1,13,1,1,11.01,0
+halfway,LLM,10,1,14,1,1,11.39,0
+halfway,LLM,10,1,15,1,1,11.03,0
+halfway,V + LLM,10,1,0,1,1,10.92,0
+halfway,V + LLM,10,1,1,1,1,10.44,0
+halfway,V + LLM,10,1,2,1,1,12.17,0
+halfway,V + LLM,10,1,3,1,1,12.01,0
+halfway,V + LLM,10,1,4,1,1,11.36,0
+halfway,V + LLM,10,1,5,1,1,11.46,0
+halfway,V + LLM,10,1,6,1,1,11.94,0
+halfway,V + LLM,10,1,7,1,1,11.38,0
+halfway,V + LLM,10,1,8,1,1,12.66,0
+halfway,V + LLM,10,1,9,1,1,12.61,0
+halfway,V + LLM,10,1,10,1,1,12.3,0
+halfway,V + LLM,10,1,11,1,1,8.43,0
+halfway,V + LLM,10,1,12,1,1,11.94,0
+halfway,V + LLM,10,1,13,1,1,12.29,0
+halfway,V + LLM,10,1,14,1,1,8.22,0
+halfway,V + LLM,10,1,15,1,1,11.58,0
+three_quarters,LLM,10,1,0,1,1,16.46,1
+three_quarters,LLM,10,1,1,1,1,17.14,1
+three_quarters,LLM,10,1,2,1,1,16.4,0
+three_quarters,LLM,10,1,3,1,1,16.62,0
+three_quarters,LLM,10,1,4,1,1,16.44,0
+three_quarters,LLM,10,1,5,1,1,15.95,1
+three_quarters,LLM,10,1,6,1,1,16.76,1
+three_quarters,LLM,10,1,7,1,1,16.4,1
+three_quarters,LLM,10,1,8,1,1,15.59,0
+three_quarters,LLM,10,1,9,1,1,16.57,1
+three_quarters,LLM,10,1,10,1,1,17.07,1
+three_quarters,LLM,10,1,11,1,1,16.94,1
+three_quarters,LLM,10,1,12,1,1,16.37,1
+three_quarters,LLM,10,1,13,1,1,16.44,1
+three_quarters,LLM,10,1,14,1,1,16.19,1
+three_quarters,LLM,10,1,15,1,1,16.78,1
+three_quarters,V + LLM,10,1,0,1,1,14.23,1
+three_quarters,V + LLM,10,1,1,1,1,14.73,1
+three_quarters,V + LLM,10,1,2,1,1,17.57,1
+three_quarters,V + LLM,10,1,3,1,1,16.69,1
+three_quarters,V + LLM,10,1,4,1,1,14.92,1
+three_quarters,V + LLM,10,1,5,1,1,14.93,1
+three_quarters,V + LLM,10,1,6,1,1,14.01,1
+three_quarters,V + LLM,10,1,7,1,1,15.55,1
+three_quarters,V + LLM,10,1,8,1,1,17.17,1
+three_quarters,V + LLM,10,1,9,1,1,15.58,1
+three_quarters,V + LLM,10,1,10,1,1,16.27,1
+three_quarters,V + LLM,10,1,11,1,1,14.35,1
+three_quarters,V + LLM,10,1,12,1,1,16.32,1
+three_quarters,V + LLM,10,1,13,1,1,15.7,1
+three_quarters,V + LLM,10,1,14,1,1,16.76,1
+three_quarters,V + LLM,10,1,15,1,1,15.97,1
+cm_11,LLM,10,1,0,1,1,11.97,0
+cm_11,LLM,10,1,1,1,1,10.82,0
+cm_11,LLM,10,1,2,1,1,11.04,0
+cm_11,LLM,10,1,3,1,1,10.61,0
+cm_11,LLM,10,1,4,1,1,11.13,0
+cm_11,LLM,10,1,5,1,1,11.18,0
+cm_11,LLM,10,1,6,1,1,11.37,0
+cm_11,LLM,10,1,7,1,1,11.06,0
+cm_11,LLM,10,1,8,0,0,1.52,0
+cm_11,LLM,10,1,9,1,1,10.7,0
+cm_11,LLM,10,1,10,1,1,10.83,0
+cm_11,LLM,10,1,11,1,1,12.35,0
+cm_11,LLM,10,1,12,1,1,11.14,0
+cm_11,LLM,10,1,13,1,1,11.01,0
+cm_11,LLM,10,1,14,1,1,11.39,0
+cm_11,LLM,10,1,15,1,1,11.03,0
+cm_11,V + LLM,10,1,0,1,1,10.92,0
+cm_11,V + LLM,10,1,1,1,1,10.44,0
+cm_11,V + LLM,10,1,2,1,1,12.17,0
+cm_11,V + LLM,10,1,3,1,1,12.01,0
+cm_11,V + LLM,10,1,4,1,1,11.36,0
+cm_11,V + LLM,10,1,5,1,1,11.46,0
+cm_11,V + LLM,10,1,6,1,1,11.94,0
+cm_11,V + LLM,10,1,7,1,1,11.38,0
+cm_11,V + LLM,10,1,8,1,1,12.66,0
+cm_11,V + LLM,10,1,9,1,1,12.61,0
+cm_11,V + LLM,10,1,10,1,1,12.3,0
+cm_11,V + LLM,10,1,11,1,1,8.43,0
+cm_11,V + LLM,10,1,12,1,1,11.94,0
+cm_11,V + LLM,10,1,13,1,1,12.29,0
+cm_11,V + LLM,10,1,14,1,1,8.22,0
+cm_11,V + LLM,10,1,15,1,1,11.58,0
+most,LLM,10,1,0,1,1,16.29,0
+most,LLM,10,1,1,1,1,16.53,1
+most,LLM,10,1,2,1,1,16.3,0
+most,LLM,10,1,3,1,1,16.96,0
+most,LLM,10,1,4,1,1,16.1,0
+most,LLM,10,1,5,1,1,16.2,0
+most,LLM,10,1,6,1,1,17.0,0
+most,LLM,10,1,7,1,1,16.72,0
+most,LLM,10,1,8,0,0,0.78,0
+most,LLM,10,1,9,1,1,16.42,0
+most,LLM,10,1,10,1,1,16.7,0
+most,LLM,10,1,11,1,1,14.83,0
+most,LLM,10,1,12,1,1,16.98,0
+most,LLM,10,1,13,1,1,16.5,0
+most,LLM,10,1,14,1,1,16.16,0
+most,LLM,10,1,15,1,1,16.51,0
+most,V + LLM,10,1,0,1,1,18.38,0
+most,V + LLM,10,1,1,1,1,17.06,0
+most,V + LLM,10,1,2,1,1,18.28,0
+most,V + LLM,10,1,3,1,1,16.63,0
+most,V + LLM,10,1,4,1,1,16.63,0
+most,V + LLM,10,1,5,1,1,16.38,0
+most,V + LLM,10,1,6,1,1,16.63,0
+most,V + LLM,10,1,7,1,1,16.85,0
+most,V + LLM,10,1,8,1,1,17.24,0
+most,V + LLM,10,1,9,1,1,16.92,0
+most,V + LLM,10,1,10,1,1,17.79,0
+most,V + LLM,10,1,11,1,1,16.87,0
+most,V + LLM,10,1,12,1,1,17.24,0
+most,V + LLM,10,1,13,1,1,16.89,0
+most,V + LLM,10,1,14,1,1,17.17,0
+most,V + LLM,10,1,15,1,1,17.47,0

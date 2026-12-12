@@ -1,5 +1,7 @@
 """Reward translator: parsing, validation against the value's support, psi, prompts (no API calls)."""
 
+import math
+
 import pytest
 import torch
 
@@ -323,3 +325,256 @@ def test_web_cli_round_trip(tmp_path, items):
     r = run("--import-web", str(d), "--model", "m", "--out", str(out), "--instructions", str(changed), "--force")
     assert r.returncode == 0, r.stderr
     assert json.loads(out.read_text())["meta"]["prompt_changed_since_export"]
+
+
+# -- task A: push the block by an offset ----------------------------------------- #
+@pytest.fixture(scope="module")
+def push_cfg():
+    return load_config(ROOT / "configs/panda_push.yaml")
+
+
+@pytest.fixture(scope="module")
+def push(push_cfg):
+    return make_task("push", push_cfg)
+
+
+@pytest.fixture(scope="module")
+def push_items():
+    import yaml
+
+    with open(ROOT / "data/instructions/push.yaml") as f:
+        return yaml.safe_load(f)["instructions"]
+
+
+def test_push_ok_goal_only_and_l2r(push):
+    c = push.check(block("set_block_target_offset(0, 15)"))
+    assert c.status == "ok" and c.reading.weights == {"block_to_target": 5.0}
+    assert push.offset_cm(c.reading) == (0.0, 15.0)
+    c = push.check(block('set_block_target_offset(dx_cm=-10.6, dy_cm=10.6, weight=4)',
+                         'set_l2_distance_reward("block", "palm", 3)'))
+    assert c.status == "ok" and c.reading.weights == {"block_to_target": 4.0, "palm_to_block": 3.0}
+
+
+@pytest.mark.parametrize("lines,needle", [
+    (["set_block_target_offset(0, 3)"], "offset length 3.0 cm"),
+    (["set_block_target_offset(40, 0)"], "offset length 40.0 cm"),
+    (["set_block_target_offset(0, 15, weight=10)"], "target weight 10"),
+    (["set_block_target_offset(0, 15)", 'set_l2_distance_reward("palm", "block", 1)'], "palm-block weight 1"),
+    (['set_l2_distance_reward("palm", "block")'], "is required"),
+])
+def test_push_out_of_support(push, lines, needle):
+    c = push.check(block(*lines))
+    assert c.status == "out_of_support" and any(needle in e for e in c.errors), c.errors
+
+
+@pytest.mark.parametrize("lines", [
+    ['set_l2_distance_reward("palm", "target")'],
+    ["set_block_target_offset(0, 15)", "set_block_target_offset(15, 0)"],
+    ['set_block_target_offset("left", 15)'],
+    ['set_joint_fraction_reward("drawer", 0.5)'],
+])
+def test_push_invalid(push, lines):
+    assert push.check(block(*lines)).status == "invalid"
+
+
+def test_push_support_matches_value_sampler(push_cfg, push):
+    vc = push_cfg["value"]
+    assert push.target_weight == tuple(vc["target_weight_range"])
+    assert push.palm_weight == tuple(vc["palm_weight_range"])
+    assert push.holdout_box == {k: tuple(v) for k, v in vc["holdout_box"].items()}
+    assert push.distance == tuple(100 * d for d in push_cfg["env"]["goal_dist"])
+
+
+def test_push_psi_matches_hand_written(push_cfg, push):
+    from rloc.envs.panda_push import PandaPush, PandaPushConfig
+    from rloc.eval.arm import make_push_psi
+
+    env, reward = PandaPush(PandaPushConfig()), PandaPush.default_reward()
+    xy = torch.tensor([[0.50, 0.00], [0.60, -0.10]])
+    for name in ("goal_only", "l2r"):
+        spec = push_cfg["reward"][name]
+        reading = Reading({k: float(spec[k]) for k in ("block_to_target", "palm_to_block") if spec.get(k)},
+                          {"block_to_target.dx": 10.0, "block_to_target.dy": -5.0})
+        want = make_push_psi(env, reward, xy + torch.tensor([0.10, -0.05]), spec)
+        assert torch.allclose(push.psi(reading, xy), want)
+    assert torch.allclose(push.psi(push.oracle(10.0, -5.0), xy),
+                          make_push_psi(env, reward, xy + torch.tensor([0.10, -0.05]), push_cfg["reward"]["goal_only"]))
+    env.close()
+
+
+def test_push_target_in_support(push):
+    t = torch.tensor([[0.50, 0.00], [0.70, 0.20], [0.30, 0.00], [0.50, 0.35]])
+    assert push.target_in_support(t).tolist() == [True, False, False, False]  # held-out box, too close, off the side
+
+
+def test_offset_errors_separate_distance_and_direction():
+    from rloc.llm.tasks import offset_errors
+
+    e = offset_errors((15.0, 0.0), (0.0, 15.0))  # swapped axes
+    assert e["direction"] == pytest.approx(90) and e["distance"] == pytest.approx(0)
+    e = offset_errors((0.0, -15.0), (0.0, 15.0))  # wrong sign
+    assert e["direction"] == pytest.approx(180) and e["target"] == pytest.approx(30)
+    e = offset_errors((0.0, 20.0), (0.0, 15.0))
+    assert e["direction"] == pytest.approx(0) and e["distance"] == pytest.approx(5)
+
+
+def test_push_summary(push):
+    replies = [block("set_block_target_offset(0, 15)"), block("set_block_target_offset(0, 15)"),
+               block("set_block_target_offset(15, 0)"), "no code"]
+    client = FakeClient(replies)
+    samples = [translate(push, client, "left 15", "direct", retry=False) for _ in range(4)]
+    s = summarize({"id": "left_15", "truth": {"dx": 0.0, "dy": 15.0}, "samples": samples}, push)
+    assert s["truth_dy_cm"] == 15.0 and s["modal_dy_cm"] == 15.0 and s["agreement"] == 0.5
+    assert s["mean_target_error_cm"] == pytest.approx(math.hypot(15, 15) / 3)
+    assert s["mean_direction_error_deg"] == pytest.approx(30)
+    assert s["invalid"] == 0.25 and s["palm_term_rate"] == 0.0
+
+
+def test_push_export_holds_no_ground_truth(push, push_items):
+    from rloc.llm.web import export_web
+
+    files, manifest = export_web(push, push_items, "per_instruction")
+    text = "\n".join(files.values())
+    for leak in ("truth", "expect", "in_support", "15.24", "14.14", "reads it correctly", "no push answers"):
+        assert leak not in text, leak
+    assert manifest["ids"] == [it["id"] for it in push_items]
+    assert "Push the block 15 cm to the left." in files["left_15.md"] and "+y is left" in files["left_15.md"]
+
+
+def test_offset_episodes_fit_the_intended_target(push):
+    from rloc.envs.panda_push import PandaPush, PandaPushConfig
+    from rloc.eval.arm import sample_offset_episodes
+    from rloc.eval.common import seeded
+
+    env = PandaPush(PandaPushConfig())
+    off = torch.tensor([-0.12, 0.0])
+    x0 = sample_offset_episodes(env, off, 6, push.target_in_support, seeded(0), settle_steps=0)
+    assert x0.shape[0] == 6 and push.target_in_support(x0[:, env.sl_box_pos][:, :2] + off).all()
+    env.close()
+
+
+# -- task C: put the block in the drawer ----------------------------------------- #
+@pytest.fixture(scope="module")
+def place_cfg():
+    return load_config(ROOT / "configs/panda_drawer_place.yaml")
+
+
+@pytest.fixture(scope="module")
+def place(place_cfg):
+    return make_task("place", place_cfg)
+
+
+@pytest.fixture(scope="module")
+def place_items():
+    import yaml
+
+    with open(ROOT / "data/instructions/place.yaml") as f:
+        return yaml.safe_load(f)["instructions"]
+
+
+def test_place_ok_goal_only_and_l2r(place):
+    c = place.check(block('set_l2_distance_reward("block", "drawer_slot")'))
+    assert c.status == "ok" and c.reading.weights == {"block_to_slot": 5.0}
+    c = place.check(block('set_l2_distance_reward("drawer_slot", "block", weight=4)',
+                          'set_l2_distance_reward("block", "palm", 6)'))
+    assert c.status == "ok" and c.reading.weights == {"block_to_slot": 4.0, "palm_to_block": 6.0}
+
+
+@pytest.mark.parametrize("lines, needle", [
+    (['set_l2_distance_reward("block", "drawer_slot")', 'set_gripper_reward("closed")'], "set_gripper_reward"),
+    (['set_l2_distance_reward("block", "drawer_slot")', 'set_joint_fraction_reward("drawer", 0.0)'],
+     "set_joint_fraction_reward"),
+    (['set_l2_distance_reward("block", "drawer_slot", 10)'], "block-drawer_slot weight 10"),
+    (['set_l2_distance_reward("block", "drawer_slot")', 'set_l2_distance_reward("palm", "block", 1)'],
+     "palm-block weight 1"),
+    (['set_l2_distance_reward("palm", "block")'], "is required"),
+    (['set_gripper_reward("open")'], "is required"),
+])
+def test_place_out_of_support(place, lines, needle):
+    c = place.check(block(*lines))
+    assert c.status == "out_of_support" and c.reading is not None
+    assert any(needle in e for e in c.errors), c.errors
+
+
+@pytest.mark.parametrize("lines", [
+    ['set_l2_distance_reward("palm", "handle")'],
+    ['set_l2_distance_reward("block", "handle")'],
+    ['set_l2_distance_reward("block", "drawer_slot")', 'set_l2_distance_reward("drawer_slot", "block", 4)'],
+    ['set_joint_fraction_reward("drawer_slot", 0.0)'],
+    ['set_joint_fraction_reward("drawer", 1.5)'],
+    ['set_gripper_reward("half")'],
+    ['set_block_target_offset(0, 15)'],
+])
+def test_place_invalid(place, lines):
+    c = place.check(block(*lines))
+    assert c.status == "invalid" and c.reading is None and c.errors
+
+
+def test_place_drawer_is_the_joint_not_the_slot(place):
+    from rloc.llm.tasks import DRAWER_NAME_ERROR
+
+    c = place.check(block('set_l2_distance_reward("block", "drawer")'))
+    assert c.status == "invalid" and DRAWER_NAME_ERROR in c.errors[0]
+
+
+def test_place_support_matches_value_sampler(place_cfg, place):
+    vc = place_cfg["value"]
+    assert place.slot_weight == tuple(vc["slot_weight_range"])
+    assert place.palm_weight == tuple(vc["palm_weight_range"])
+    # the value's psi sampler leaves exactly these terms to the LLM
+    assert set(place.fixed) == set(place_cfg["reward"]["goal_only"]) - {"block_to_slot"}
+
+
+def test_place_psi_matches_hand_written(place_cfg, place):
+    from rloc.envs.panda_drawer_place import PandaDrawerPlace
+    from rloc.eval.place import place_controller_psi
+
+    reward = PandaDrawerPlace.default_reward()
+    assert torch.equal(place.psi(place.oracle(), 3), place_controller_psi(place_cfg, reward, "goal only", 3))
+    assert torch.equal(place.psi(place.l2r(), 3), place_controller_psi(place_cfg, reward, "V + L2R", 3))
+    c = place.check(block('set_l2_distance_reward("block", "drawer_slot", 5)', 'set_l2_distance_reward("palm", "block", 5)'))
+    assert torch.equal(place.psi(c.reading, 2), place_controller_psi(place_cfg, reward, "L2R", 2))
+
+
+def test_place_prompt_allows_the_distance_function_twice(place, task):
+    assert "each term at most once" in prompts.coder_system(place)
+    assert "each one at most once" in prompts.coder_system(task)  # tasks A and B keep their prompt
+
+
+def test_place_instructions_are_labelled(place_items):
+    from rloc.llm.tasks import place_supported
+
+    ids = [it["id"] for it in place_items]
+    assert len(ids) == len(set(ids))
+    for it in place_items:
+        t = it["truth"]
+        assert t["task"] in ("place", "other") and set(t.get("needs") or []) <= {"location", "height", "close"}
+        assert it["expect"] == ("in_support" if place_supported(t) else it["expect"])
+        assert place_supported(t) or it["expect"] in ("out_of_support", "not_expressible")
+    assert sum(place_supported(it["truth"]) for it in place_items) >= 8
+
+
+def test_place_summary(place):
+    replies = [block('set_l2_distance_reward("block", "drawer_slot")'),
+               block('set_l2_distance_reward("block", "drawer_slot")', 'set_gripper_reward("closed")'),
+               block('set_l2_distance_reward("block", "drawer")'), "I cannot do that."]
+    client = FakeClient(replies)
+    samples = [translate(place, client, "x", "direct", retry=False) for _ in range(4)]
+    s = summarize({"id": "back", "truth": {"task": "place", "needs": ["location"]}, "samples": samples}, place)
+    assert not s["supported"] and s["truth_needs"] == "location"
+    assert s["false_acceptance"] == 0.25 and s["ok"] == 0.25
+    assert s["gripper_term_rate"] == 0.5 and s["drawer_name_confusion"] == 0.25
+    assert s["modal_slot_weight"] == 5.0 and s["modal_palm_weight"] == 0.0
+    s = summarize({"id": "put", "truth": {"task": "place"}, "samples": samples}, place)
+    assert s["supported"] and s["false_acceptance"] is None
+
+
+def test_place_export_holds_no_ground_truth(place, place_items):
+    from rloc.llm.web import export_web
+
+    files, manifest = export_web(place, place_items, "per_instruction")
+    text = "\n".join(files.values())
+    for leak in ("truth", "expect", "in_support", "not_expressible", "needs", "stages:", "supported"):
+        assert leak not in text, leak
+    assert manifest["ids"] == [it["id"] for it in place_items]
+    assert '"drawer_slot"' in files["put.md"] and "Put the block in the drawer." in files["put.md"]

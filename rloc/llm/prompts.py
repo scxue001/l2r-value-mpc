@@ -28,7 +28,7 @@ to move.
 Scene:
 {scene}
 
-Reward functions you can call (each one at most once; leave a term out to switch it off):
+Reward functions you can call ({call_rule}):
 {api}
 
 Answer with a single Python code block that contains only calls to these functions, with literal \
@@ -62,7 +62,7 @@ Write the corrected reward as a single Python code block."""
 
 
 def coder_system(task: Task, show_ranges: bool = True) -> str:
-    return _CODER.format(scene=task.scene, api=task.api_text(show_ranges))
+    return _CODER.format(scene=task.scene, call_rule=task.call_rule, api=task.api_text(show_ranges))
 
 
 def motion_system(task: Task) -> str:

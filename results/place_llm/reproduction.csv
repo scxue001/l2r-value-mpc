@@ -1,0 +1,9 @@
+controller,H,episodes_here,episodes_before,shared_episode_ids,same_outcome,success_here,success_before,different
+L2R,5,32,32,32,32,0,0,
+L2R,10,32,32,32,32,4,4,
+V + L2R,5,32,32,32,32,18,18,
+V + L2R,10,32,32,32,32,17,17,
+V + goal only,5,32,32,32,32,12,12,
+V + goal only,10,32,32,32,32,17,17,
+goal only,5,32,32,32,32,0,0,
+goal only,10,32,32,32,32,0,0,

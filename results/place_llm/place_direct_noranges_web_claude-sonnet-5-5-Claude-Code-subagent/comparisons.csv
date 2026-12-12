@@ -1,0 +1,37 @@
+H,a,b,conditional,rate_a,rate_b,diff,ci95_lo,ci95_hi
+3,V + LLM,LLM,True,nan,nan,nan,nan,nan
+3,V + LLM,LLM,False,0.0,0.0,0.0,0.0,0.0
+3,V + LLM,V + goal only,True,nan,0.09375,nan,nan,nan
+3,V + LLM,V + goal only,False,0.0,0.09375,-0.09375,-0.21875,0.0
+3,V(palm 0) + LLM,V + LLM,True,nan,nan,nan,nan,nan
+3,V(palm 0) + LLM,V + LLM,False,0.0,0.0,0.0,0.0,0.0
+3,V + LLM,V + L2R,True,nan,0.15625,nan,nan,nan
+3,V + LLM,V + L2R,False,0.0,0.15625,-0.15625,-0.28125,-0.03125
+3,LLM,goal only,True,nan,0.0,nan,nan,nan
+3,LLM,goal only,False,0.0,0.0,0.0,0.0,0.0
+3,LLM,L2R,True,nan,0.03125,nan,nan,nan
+3,LLM,L2R,False,0.0,0.03125,-0.03125,-0.09375,0.0
+5,V + LLM,LLM,True,nan,nan,nan,nan,nan
+5,V + LLM,LLM,False,0.0,0.0,0.0,0.0,0.0
+5,V + LLM,V + goal only,True,nan,0.375,nan,nan,nan
+5,V + LLM,V + goal only,False,0.0,0.375,-0.375,-0.5625,-0.21875
+5,V(palm 0) + LLM,V + LLM,True,nan,nan,nan,nan,nan
+5,V(palm 0) + LLM,V + LLM,False,0.0,0.0,0.0,0.0,0.0
+5,V + LLM,V + L2R,True,nan,0.5625,nan,nan,nan
+5,V + LLM,V + L2R,False,0.0,0.5625,-0.5625,-0.71953125,-0.375
+5,LLM,goal only,True,nan,0.0,nan,nan,nan
+5,LLM,goal only,False,0.0,0.0,0.0,0.0,0.0
+5,LLM,L2R,True,nan,0.0,nan,nan,nan
+5,LLM,L2R,False,0.0,0.0,0.0,0.0,0.0
+10,V + LLM,LLM,True,nan,nan,nan,nan,nan
+10,V + LLM,LLM,False,0.0,0.0,0.0,0.0,0.0
+10,V + LLM,V + goal only,True,nan,0.53125,nan,nan,nan
+10,V + LLM,V + goal only,False,0.0,0.53125,-0.53125,-0.6875,-0.375
+10,V(palm 0) + LLM,V + LLM,True,nan,nan,nan,nan,nan
+10,V(palm 0) + LLM,V + LLM,False,0.0,0.0,0.0,0.0,0.0
+10,V + LLM,V + L2R,True,nan,0.53125,nan,nan,nan
+10,V + LLM,V + L2R,False,0.0,0.53125,-0.53125,-0.6875,-0.34375
+10,LLM,goal only,True,nan,0.0,nan,nan,nan
+10,LLM,goal only,False,0.0,0.0,0.0,0.0,0.0
+10,LLM,L2R,True,nan,0.125,nan,nan,nan
+10,LLM,L2R,False,0.0,0.125,-0.125,-0.25,-0.03125

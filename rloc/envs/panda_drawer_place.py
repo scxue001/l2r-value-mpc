@@ -359,7 +359,7 @@ class PandaDrawerPlace(BatchedEnv):
     def default_reward() -> Reward:
         """Task C reward terms, named after the L2R manipulation API.
 
-        block_to_slot    set_l2_distance_reward("block", "drawer")          (LLM)
+        block_to_slot    set_l2_distance_reward("block", "drawer_slot")     (LLM)
         palm_to_block    set_l2_distance_reward("palm", "block")            (LLM)
         gripper          open (1) / close (0) the gripper                   (LLM)
         drawer_opening   set_joint_fraction_reward("drawer", f)            (LLM; 0 when the drawer starts open)

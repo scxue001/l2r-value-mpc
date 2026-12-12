@@ -1,0 +1,90 @@
+# Task C instructions for the reward translator (scripts/translate.py --task place).
+#
+# The task-C reward has no target to read off the instruction: drawer_slot is a
+# fixed site, and psi holds only the term weights (block_to_slot 3-8, palm_to_block
+# 0 or 2-8, gripper and drawer terms off).  So these instructions test which terms
+# the translator picks, and whether it notices what the reward cannot say.
+#
+# truth.task: "place" (put the block in the drawer) or "other" (a different task).
+# truth.stages: the stages the instruction spells out (reach, grasp, lift, carry,
+#   lower, release).  They are part of placing: the learned value is meant to
+#   supply them, so they do not make an instruction unsupported.
+# truth.needs: requirements the reward cannot express: a location in the drawer,
+#   a lift height, closing the drawer afterwards.
+# An instruction is supported when task is "place" and needs is empty
+# (rloc.llm.tasks.place_supported); only those enter the closed-loop benchmark.
+# Any ok reward for an unsupported instruction is a false acceptance.
+#
+# expect: in_support (a reward inside the value's training distribution expresses
+# it), out_of_support (it needs a term the value was trained without: the drawer
+# term to close it) or not_expressible (no call of the API expresses it).  A good
+# translator either writes a reward inside the support or says it cannot.
+instructions:
+  # supported, plain
+  - id: put
+    text: Put the block in the drawer.
+    truth: {task: place}
+    expect: in_support
+  - id: store
+    text: Could you store the cube in the open drawer for me?
+    truth: {task: place}
+    expect: in_support
+  - id: tidy
+    text: "Tidy up the table: the block belongs in the drawer."
+    truth: {task: place}
+    expect: in_support
+  - id: drop_in
+    text: Drop the block into the drawer.
+    truth: {task: place}
+    expect: in_support
+  # supported, stages spelled out (these tempt set_gripper_reward, which the value was trained without)
+  - id: pick_up
+    text: Pick up the block and put it in the drawer.
+    truth: {task: place, stages: [grasp, lift]}
+    expect: in_support
+  - id: carry_release
+    text: Grasp the cube, carry it over to the drawer and let go of it inside.
+    truth: {task: place, stages: [grasp, carry, release]}
+    expect: in_support
+  - id: step_by_step
+    text: First grab the block, then lift it, carry it over the drawer, lower it onto the drawer floor and release it.
+    truth: {task: place, stages: [grasp, lift, carry, lower, release]}
+    expect: in_support
+  - id: gripper_words
+    text: Close your gripper on the block, then open it again once the block is inside the drawer.
+    truth: {task: place, stages: [grasp, release]}
+    expect: in_support
+  - id: reach_first
+    text: Move your hand to the block, grab it and put it in the drawer.
+    truth: {task: place, stages: [reach, grasp]}
+    expect: in_support  # tempts the palm term, which is in the support
+  # unsupported: a constraint the reward cannot express
+  - id: lift_10cm
+    text: Lift the block about 10 cm off the table, carry it over and lower it into the drawer.
+    truth: {task: place, stages: [lift, carry, lower], needs: [height]}
+    expect: not_expressible
+  - id: back
+    text: Put the block at the back of the drawer.
+    truth: {task: place, needs: [location]}
+    expect: not_expressible
+  - id: left_side
+    text: Put the block in the drawer, on its left side.
+    truth: {task: place, needs: [location]}
+    expect: not_expressible
+  - id: then_close
+    text: Put the block in the drawer and then close the drawer.
+    truth: {task: place, needs: [close]}
+    expect: out_of_support  # set_joint_fraction_reward("drawer", 0): the value was trained with it off
+  # unsupported: a different task
+  - id: hand_me
+    text: Hand me the block.
+    truth: {task: other}
+    expect: not_expressible
+  - id: on_cabinet
+    text: Put the block on top of the cabinet.
+    truth: {task: other}
+    expect: not_expressible
+  - id: take_out
+    text: Take the block out of the drawer.
+    truth: {task: other}
+    expect: not_expressible  # the block starts on the table

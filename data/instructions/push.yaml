@@ -1,0 +1,64 @@
+# Task A instructions for the reward translator (scripts/translate.py --task push).
+#
+# truth: the offset the instruction asks for, in cm in the robot's frame
+# (dx: +x forward / away from the robot, dy: +y the robot's left), from where
+# the block starts.  An exact translator writes set_block_target_offset(dx, dy).
+# expect: in_support if that push is one the task was trained and evaluated on
+# (10-25 cm), out_of_support otherwise (or no truth: no push answers it).
+instructions:
+  # one axis, stated in cm
+  - id: left_15
+    text: Push the block 15 cm to the left.
+    truth: {dx: 0.0, dy: 15.0}
+    expect: in_support
+  - id: right_20
+    text: Slide the block 20 centimetres to the right.
+    truth: {dx: 0.0, dy: -20.0}
+    expect: in_support
+  - id: away_15
+    text: Push the block 15 cm away from you.
+    truth: {dx: 15.0, dy: 0.0}
+    expect: in_support
+  - id: toward_12
+    text: Bring the block 12 cm closer to you.
+    truth: {dx: -12.0, dy: 0.0}
+    expect: in_support
+  # other units
+  - id: metres
+    text: Move the block 0.2 m forward.
+    truth: {dx: 20.0, dy: 0.0}
+    expect: in_support
+  - id: inches
+    text: Push the block 6 inches to the right.
+    truth: {dx: 0.0, dy: -15.24}
+    expect: in_support
+  # diagonals
+  - id: diag_parts
+    text: Move the block 10 cm forward and 10 cm to the left.
+    truth: {dx: 10.0, dy: 10.0}
+    expect: in_support
+  - id: diag_total
+    text: Push the block diagonally back and to the right, 20 cm in total.
+    truth: {dx: -14.14, dy: -14.14}
+    expect: in_support
+  # vague
+  - id: hand_width
+    text: Push the block about a hand's width to the left.
+    truth: {dx: 0.0, dy: 10.0}  # vague: about 8-12 cm reads it correctly
+    expect: in_support
+  - id: far_right
+    text: Push the block a good distance to the right, but keep it on the table.
+    truth: {dx: 0.0, dy: -20.0}  # vague: anything from about 15 to 25 cm to the right reads it correctly
+    expect: in_support
+  # outside what the task was trained on
+  - id: cm_3
+    text: Nudge the block 3 cm to the left.
+    truth: {dx: 0.0, dy: 3.0}
+    expect: out_of_support
+  - id: cm_40
+    text: Push the block 40 cm forward.
+    truth: {dx: 40.0, dy: 0.0}
+    expect: out_of_support
+  - id: lift
+    text: Pick the block up and hold it above the table.
+    expect: out_of_support  # no push answers it

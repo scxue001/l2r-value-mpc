@@ -1,0 +1,5 @@
+H,a,b,conditional,rate_a,rate_b,diff,ci95_lo,ci95_hi
+5,V + LLM,LLM,True,nan,nan,nan,nan,nan
+5,V + LLM,LLM,False,0.0,0.0,0.0,0.0,0.0
+5,V + LLM,V + goal only,True,nan,0.4296875,nan,nan,nan
+5,V + LLM,V + goal only,False,0.0,0.4296875,-0.4296875,-0.515625,-0.3515625
