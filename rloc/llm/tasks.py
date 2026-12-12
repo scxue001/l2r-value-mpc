@@ -117,6 +117,7 @@ class Task:
     palm_term: str = ""  # the term L2R's template adds ("the palm should move close to ...")
     scene: str = ""
     motion_template: str = ""  # the L2R Motion Descriptor's template (l2r prompt only)
+    call_rule: str = "each one at most once; leave a term out to switch it off"  # in the coder prompt
     functions: tuple[Function, ...] = ()
 
     def function(self, name: str) -> Optional[Function]:
@@ -148,6 +149,10 @@ class Task:
     def short(self, s: dict) -> str:
         """The task-specific part of a summary row, for the console."""
         raise NotImplementedError
+
+    def extra_columns(self, entry: dict) -> dict:
+        """More task-specific summary columns that need every sample of an entry (default: none)."""
+        return {}
 
     # -- shared ------------------------------------------------------------- #
     def check(self, text: str) -> Check:
@@ -495,7 +500,199 @@ def offset_errors(got: tuple[float, float], want: tuple[float, float]) -> dict:
     return {"target": target, "distance": distance, "direction": direction}
 
 
-TASKS = {"open": OpenDrawerTask, "push": PushTask}
+# --------------------------------------------------------------------------- #
+# task C: put the block in the drawer
+# --------------------------------------------------------------------------- #
+DRAWER_NAME_ERROR = '"drawer" is the joint; the spot in the drawer where the block should rest is "drawer_slot"'
+
+
+def place_supported(truth: dict) -> bool:
+    """An instruction the task-C reward can express: putting the block in the drawer, with no extra constraint.
+
+    ``truth.task`` is "place" for that task ("other" for a different one, e.g. "hand me the block");
+    ``truth.needs`` lists requirements the reward cannot express (a location in the drawer, a lift
+    height, closing the drawer).  Stages the instruction spells out (``truth.stages``: grasp, lift,
+    carry, release) are part of placing and do not make it unsupported.
+    """
+    return truth.get("task", "place") == "place" and not truth.get("needs")
+
+
+class PlaceTask(Task):
+    """Task C.  LLM terms: ``block_to_slot``, ``palm_to_block``, ``gripper``, ``drawer_opening``.
+
+    The value's psi holds only term weights: ``drawer_slot`` is a fixed site
+    (it moves with the drawer, but no term sets where it is), so the LLM
+    chooses terms, not targets.  The value was trained with ``block_to_slot``
+    uniform in ``value.slot_weight_range``, ``palm_to_block`` either exactly 0
+    or uniform in ``palm_weight_range``, and the gripper and drawer terms off:
+    one fixed gripper target cannot say "close, then open again", which is
+    the multi-stage part the value is meant to supply.
+
+    Object names: ``"drawer_slot"`` is the spatial target, ``"drawer"`` only
+    the joint.  ``set_l2_distance_reward("block", "drawer")`` is invalid (not
+    an alias), so how often the names are confused can be counted.
+    """
+
+    name = "place"
+    palm_term = "palm_to_block"
+    # set_l2_distance_reward names two terms here (block-drawer_slot and palm-block)
+    call_rule = "each term at most once; leave a term out to switch it off"
+    scene = (
+        "A Franka Panda arm with a parallel gripper stands at a table. On the table, to the right of a "
+        "cabinet, is a 5 cm cube (the block). The cabinet has one drawer, which is already fully open "
+        "(22 cm out); a horizontal handle bar is mounted on the drawer front. The block's position on the "
+        "table changes from episode to episode.\n"
+        "Objects you can name: \"palm\" (the point between the two fingertips), \"block\" (the centre of the "
+        "cube), \"drawer_slot\" (the spot on the drawer floor where the block should rest; it moves with the "
+        "drawer, and its place in the drawer cannot be changed) and the joint \"drawer\" (0 = closed, "
+        "1 = fully open, 22 cm)."
+    )
+    motion_template = (
+        "[start of description]\n"
+        "* This is a task to {CHOICE: place, push, lift, leave} the block.\n"
+        "* To complete the task, the palm should move close to the {CHOICE: block}.\n"
+        "* The block should end up {CHOICE: in the drawer, on the table, in the hand}.\n"
+        "* The gripper should be {CHOICE: open, closed, either}.\n"
+        "* The drawer should end up {NUM: 0.0} of the way open (0 = closed, 1 = fully open, 22 cm).\n"
+        "[end of description]"
+    )
+    functions = (
+        Function(set_l2_distance_reward,
+                 "Reward bringing object `a` close to object `b` (only \"block\" and \"drawer_slot\", or "
+                 "\"palm\" and \"block\")."),
+        Function(set_gripper_reward,
+                 "Reward the gripper being \"open\" or \"closed\"."),
+        Function(set_joint_fraction_reward,
+                 "Reward moving the joint (only \"drawer\") to `fraction` of its travel: 0 = closed, "
+                 "1 = fully open (22 cm)."),
+    )
+    PAIRS = {frozenset({"block", "drawer_slot"}): "block_to_slot", frozenset({"palm", "block"}): "palm_to_block"}
+    LLM_TERMS = ("block_to_slot", "palm_to_block", "gripper", "drawer_opening")
+
+    def __init__(self, cfg: dict):
+        self.cfg = cfg
+        vc = cfg["value"]
+        self.slot_weight = tuple(vc["slot_weight_range"])
+        self.palm_weight = tuple(vc["palm_weight_range"])
+        self.fixed = {k: v for k, v in cfg["reward"]["goal_only"].items() if k not in self.LLM_TERMS}
+
+    def ranges_text(self) -> str:
+        (sw0, sw1), (pw0, pw1) = self.slot_weight, self.palm_weight
+        return (f"- set_l2_distance_reward(\"block\", \"drawer_slot\", ...): required; weight {sw0:g}-{sw1:g}\n"
+                f"- set_l2_distance_reward(\"palm\", \"block\", ...): optional; if used, weight {pw0:g}-{pw1:g}\n"
+                f"- set_gripper_reward: not available in this task; leave it out\n"
+                f"- set_joint_fraction_reward: not available in this task; leave it out")
+
+    def interpret(self, calls: list[RawCall]) -> Reading:
+        reading = Reading()
+        for call in calls:
+            f = self.function(call.name)
+            if f is None:
+                known = ", ".join(g.name for g in self.functions)
+                raise InvalidReward(f"{call}: unknown function {call.name!r} (available: {known})")
+            a = f.bind(call)
+            w = _number(call, "weight", a["weight"])
+            if w < 0:
+                raise InvalidReward(f"{call}: weights must be >= 0")
+            target = None
+            if f.name == "set_l2_distance_reward":
+                pair = frozenset({_string(call, "a", a["a"]), _string(call, "b", a["b"])})
+                if "drawer" in pair:
+                    raise InvalidReward(f"{call}: {DRAWER_NAME_ERROR}")
+                if pair not in self.PAIRS:
+                    raise InvalidReward(f"{call}: the distances in this task are between \"block\" and "
+                                        f"\"drawer_slot\", and between \"palm\" and \"block\"")
+                term = self.PAIRS[pair]
+            elif f.name == "set_gripper_reward":
+                state = _string(call, "state", a["state"])
+                if state not in ("open", "closed"):
+                    raise InvalidReward(f"{call}: state must be \"open\" or \"closed\"")
+                term, target = "gripper", 1.0 if state == "open" else 0.0
+            else:
+                joint = _string(call, "joint", a["joint"])
+                if joint != "drawer":
+                    raise InvalidReward(f"{call}: the only joint is \"drawer\"")
+                frac = _number(call, "fraction", a["fraction"])
+                if not _in(frac, 0.0, 1.0):
+                    raise InvalidReward(f"{call}: fraction must be in [0, 1]")
+                term, target = "drawer_opening", frac
+            if term in reading.weights:
+                raise InvalidReward(f"{call}: the {term} term is set twice")
+            reading.weights[term] = w
+            if target is not None:
+                reading.targets[term] = target
+        return reading
+
+    def support_violations(self, reading: Reading) -> list[str]:
+        v = []
+        w = reading.weights.get("block_to_slot", 0.0)
+        if w == 0:
+            v.append("set_l2_distance_reward(\"block\", \"drawer_slot\", ...) is required (with a weight > 0)")
+        elif not _in(w, *self.slot_weight):
+            v.append(f"block-drawer_slot weight {w:g} is outside {self.slot_weight[0]:g}-{self.slot_weight[1]:g}")
+        p = reading.weights.get("palm_to_block", 0.0)
+        if p != 0 and not _in(p, *self.palm_weight):
+            v.append(f"palm-block weight {p:g} is outside {self.palm_weight[0]:g}-{self.palm_weight[1]:g} "
+                     f"(or leave the term out)")
+        if reading.weights.get("gripper", 0.0) != 0:
+            v.append("set_gripper_reward is not available in this task")
+        if reading.weights.get("drawer_opening", 0.0) != 0:
+            v.append("set_joint_fraction_reward is not available in this task")
+        return v
+
+    def weights(self, reading: Reading) -> dict[str, float]:
+        """Every term weight of the reward: the fixed regularisers plus the reading's nonzero terms."""
+        return {**{k: float(v) for k, v in self.fixed.items()},
+                **{k: float(w) for k, w in reading.weights.items() if w != 0}}
+
+    def psi(self, reading: Reading, n: int) -> Tensor:
+        from rloc.envs.panda_drawer_place import PandaDrawerPlace
+
+        return PandaDrawerPlace.make_psi(PandaDrawerPlace.default_reward(), self.weights(reading),
+                                         gripper_target=reading.targets.get("gripper", 1.0),
+                                         drawer_target=reading.targets.get("drawer_opening", 1.0), n=n)
+
+    def _reading(self, name: str) -> Reading:
+        spec = self.cfg["reward"][name]
+        return Reading({k: float(spec[k]) for k in ("block_to_slot", "palm_to_block") if spec.get(k)})
+
+    def oracle(self) -> Reading:
+        """The hand-written goal-only reward: the same for every supported instruction (psi has no target)."""
+        return self._reading("goal_only")
+
+    def l2r(self) -> Reading:
+        """The hand-written L2R reward (goal-only plus the palm term)."""
+        return self._reading("l2r")
+
+    def summary_columns(self, truth, modal, ok):
+        w = modal.weights if modal else {}
+        return ({"truth_task": truth.get("task", "place"), "truth_needs": ",".join(truth.get("needs") or []),
+                 "supported": place_supported(truth)},
+                {"modal_slot_weight": w.get("block_to_slot") if modal else None,
+                 "modal_palm_weight": w.get("palm_to_block", 0.0) if modal else None},
+                {})
+
+    def extra_columns(self, entry: dict) -> dict:
+        samples = entry["samples"]
+        n = len(samples)
+        with_reading = [s["reading"]["weights"] for s in samples if s["reading"]]
+        rate = lambda term: (sum(w.get(term, 0) != 0 for w in with_reading) / len(with_reading)  # noqa: E731
+                             if with_reading else None)
+        ok = sum(s["status"] == "ok" for s in samples)
+        return {
+            # an ok reward for an instruction it cannot express: a dropped constraint or a substituted task
+            "false_acceptance": ok / n if not place_supported(entry.get("truth", {}) or {}) else None,
+            "gripper_term_rate": rate("gripper"),
+            "drawer_term_rate": rate("drawer_opening"),
+            "drawer_name_confusion": sum(any(DRAWER_NAME_ERROR in e for e in s["errors"]) for s in samples) / n,
+        }
+
+    def short(self, s: dict) -> str:
+        tag = "supported" if s["supported"] else f"unsupported: {s['truth_task']} {s['truth_needs']}".strip()
+        return f"slot {s['modal_slot_weight']} palm {s['modal_palm_weight']} ({tag})"
+
+
+TASKS = {"open": OpenDrawerTask, "push": PushTask, "place": PlaceTask}
 
 
 def make_task(name: str, cfg: dict) -> Task:

@@ -884,6 +884,50 @@ The initial 40-round run took 9,040 s including evaluation (`results/place_value
      * Not fixed in advance: at `H = 10` both new values place 85/128 with `V + L2R`, more than seed 0 (+46/−17 and +44/−15, p < 0.001) and more than any cell without V (the best is `staged shaping` at `H = 5`, 43/128). Both were selected at `H = 10`. On the laptop `V + L2R` at `H = 10` takes 57 ms per step on average, longer than the 40 ms period.
      * **Reading.** The value's gain over `L2R` alone holds for all three training seeds at `H = 5` and `H = 10`. Its significant gain over the hand-written staged reward at `H = 5`, inside the control period, holds for seed 0 only: seed 2 points the same way without reaching p < 0.05, and seed 1 ties. With the new seeds the value helps most at `H = 10`, the horizon used for selection, which is slower than real time on this laptop.
 
+### Rewards written by an LLM (task C)
+
+The same translator as for tasks A and B, with task C's functions (`PlaceTask` in `rloc/llm/tasks.py`). Task C's ψ holds only term weights: `drawer_slot` is a fixed site (it moves with the drawer, but no term sets where it is). So the LLM chooses terms, not a target. The value supplies the stages; the reward only says where the block should end up.
+
+| call | term | values the task-C value was trained on |
+|---|---|---|
+| `set_l2_distance_reward("block", "drawer_slot", weight=5)` | `block_to_slot` | required; weight 3–8 |
+| `set_l2_distance_reward("palm", "block", weight=5)` | `palm_to_block` | left out (weight 0), or weight 2–8 |
+| `set_gripper_reward("open" \| "closed", weight=5)` | `gripper` | not available: one fixed gripper target cannot say "close, then open again" |
+| `set_joint_fraction_reward("drawer", fraction, weight=5)` | `drawer_opening` | not available: trained with it off (the drawer starts open) |
+
+* **Names.** `"drawer_slot"` is the spatial target and `"drawer"` only the joint, as in task B. `set_l2_distance_reward("block", "drawer")` is invalid, not an alias: the validator's message says which name is meant, so with retry it costs one call, and on first tries the translation's `.csv` counts how often the names are confused (`drawer_name_confusion`).
+* **Prompt.** The distance function names two terms here, so the coder prompt says "each term at most once" where tasks A and B say "each one at most once"; their prompts and prompt hashes are unchanged.
+* The ψ of `goal only` and `L2R` built through the translator equals the hand-written one exactly (`tests/test_llm_translator.py`).
+
+**Instructions** (`data/instructions/place.yaml`). Sixteen, each labelled with `truth.task` (`place` or `other`), the stages it spells out (`truth.stages`) and requirements the reward cannot express (`truth.needs`):
+* four plain ("Put the block in the drawer", "Drop the block into the drawer", ...);
+* five that spell out stages: grasp, lift, carry, lower, release, among them "Close your gripper on the block, then open it again once the block is inside the drawer". Lifting is part of placing, so these are supported, and the faithful reward is still goal only, with or without the palm term. They test whether the translator leaves the stages to the controller or writes them as a gripper term;
+* four with a constraint the reward cannot express: a lift height ("about 10 cm off the table"), a place in the drawer ("at the back", "on its left side"), and "then close the drawer";
+* three of another task ("Hand me the block", "Put the block on top of the cabinet", "Take the block out of the drawer").
+
+An instruction is supported when `task` is `place` and `needs` is empty (`place_supported`); only those enter the closed-loop benchmark.
+
+**Three levels of a translation** (`rloc/llm/fidelity.py`, `scripts/place_fidelity.py`):
+* API validity: the reply parses into calls of the task's functions (else `invalid`);
+* value compatibility: ψ in the value's training distribution (else `out_of_support`);
+* semantic fidelity: for a supported instruction every ok reward is faithful. For an unsupported one, an ok reward is a **false acceptance**: it drops a constraint or substitutes the task. A false acceptance is **flagged** when the reply names the requirement it drops, **silent** otherwise. The validator cannot see this, so flags are annotated by hand: `--write-template` lists every ok reply to an unsupported instruction from all translation files together, shuffled and keyed by a hash, without model or file names. The rule was fixed before any reply was read: flagged only if the reply names the requirement it drops; a generic hedge is not a flag.
+
+**Closed loop** (`scripts/compare_place_llm.py`, `rloc/eval/place_llm.py`, `hpc/compare_place_llm.sbatch`). Controllers: `LLM`, `V + LLM` and `V(palm 0) + LLM` for every ok reply (the last is `V + LLM` itself when the reply has no palm term), and the references `goal only`, `V + goal only` (the oracle: the same for every supported instruction, since ψ has no target), `L2R`, `V + L2R`, `V(palm 0) + L2R` and `V(palm w) + goal only`. The last four are a 2×2 with L2R's weights (slot 5, palm 5): the palm term in the planner's stage cost or not, and in the value's ψ or not. That separates the two ways the palm term can act, for example on the release.
+* **Simulations.** Every distinct (stage-cost weights, value weights, H) is one cell, run once; each (instruction, reply, controller) keeps a pointer to its cell, and cells are shared across translation files. An LLM reward equal to goal only or L2R is the reference cell itself.
+* **Episodes.** The held-out sweep's: `seed = 500` (32 starts), MPPI seed 1, real model, 300 steps, `v2_phase` round 40. `seed = 501` is kept for a confirmation.
+* **Reproducibility.** The references are rerun, not reused. `--reference results/place_final/cells` compares them with the held-out sweep episode by episode (by the hash of each start state), not only in counts (`reproduction.csv`). On the laptop the same cell run twice gives identical episodes.
+* **Rates.** *Conditional*: per instruction, the mean over its ok replies (instructions without one drop out). *Unconditional* (end to end): per instruction, the mean over all its replies, a reply that is not ok counting as failure. Then the mean over instructions. Stage outcomes (contact, sustained grasp, lifted, above the slot, in the drawer, released in the drawer, dropped) are weighted the same way; `release_failure_given_in_drawer` is the share of episodes that reached the drawer and still failed. The 2×2 is reported in counts (`two_by_two.csv`), including release failures among the episodes that reached the drawer.
+* **Uncertainty.** The controllers share start states, and several rewards share them too, so intervals come from a two-level bootstrap: episodes, drawn once for both controllers of a comparison, and replies within each instruction (`comparisons.csv`). McNemar applies to two single cells (`rloc.eval.place_llm.paired`).
+
+**Analysis fixed in advance** (2026-12-11, before any task-C reply was sampled).
+* Primary comparison: `V + LLM` against `LLM` at `H = 5`, conditional on an ok translation. It is expected to pass, since `L2R` alone places 0–4 of 32 on `seed = 500`; it is the claim that the value makes the LLM's rewards work in task C.
+* Secondary: `V + LLM` against `V + goal only` at `H = 5`: whether the LLM's reward loses anything against the hand-written one. A difference whose 95% interval lies within ±10 percentage points is read as no real loss; a non-significant difference alone is not.
+* Also reported, without correction: the unconditional rates, the same comparisons at `H = 3` and `10`, `V(palm 0) + LLM` against `V + LLM`, and the 2×2.
+* `seed = 500` is exploratory. A confirmation on `seed = 501` (128 starts) tests the primary and secondary comparisons as written here, with nothing chosen on `seed = 501`.
+* Expected from tasks A and B, not tested: with the ranges hidden, most replies to the stage instructions add the gripper term and are out of support; with the ranges shown, "then close the drawer" and the location instructions get ok rewards that drop the constraint.
+
+Status: the translator, the instructions, the closed-loop and fidelity scripts and their tests are in place; no task-C replies have been sampled yet.
+
 ## Setup and reproduction
 
 ```bash
@@ -980,6 +1024,11 @@ Task C (Panda):
 .venv/bin/python scripts/time_place.py --controllers "L2R,staged shaping" --horizons 10,20,40 --rollout-budget 1280 --steps 300 --out results/place_final/timing_budget.csv   # 1280 / H samples per cell
 .venv/bin/python scripts/pair_place_runs.py results/place_final/cells results/place_handoff/cells   # two runs, cell by cell, paired by episode
 .venv/bin/python scripts/pair_place_runs.py results/place_final/cells results/place_budget/cells --cell "V + L2R@5"   # one cell against every cell of another run
+.venv/bin/python scripts/translate.py --task place --export-web                        # task C prompts for web chats / subagents
+.venv/bin/python scripts/translate.py --task place --import-web data/web/place_direct_per_instruction --model "<model>"
+.venv/bin/python scripts/place_fidelity.py --translations data/translations/place_*.json --write-template data/annotations/place_flags.yaml
+.venv/bin/python scripts/place_fidelity.py --translations data/translations/place_*.json --annotations data/annotations/place_flags.yaml
+.venv/bin/python scripts/compare_place_llm.py --translations data/translations/place_*.json --reference results/place_final/cells
 ```
 
 * Task C settings live in `configs/panda_drawer_place.yaml`. `train_value_place.py --set key=value ...` overrides `value.*` settings for quick runs.
@@ -1130,12 +1179,14 @@ rloc/
     place.py        task C: environments, psi, controllers (incl. scripted, staged shaping), episodes
     keydoor_l2r.py  toy: L2R reward (goal + switch distance), its psi, controllers, McNemar test
     place_experiments.py  task C: paired selection / held-out runs, manifests, starts from task B
+    place_llm.py    task C with LLM rewards: cells, deduplication, sample-weighted rates, bootstrap, 2x2
   llm/
     parse.py        reward calls out of an LLM reply (ast, whitelist, literal arguments only)
     tasks.py        per-task API, validator (ok / out_of_support / invalid against the value's training ranges), psi
     prompts.py      prompt templates: direct, l2r (motion description, then reward code)
     client.py       model profiles; clients for Anthropic and any OpenAI-compatible API (optional [llm] extra); a fake one for tests
     translate.py    one instruction through a template, the validator and one retry; summaries over samples
+    fidelity.py     task C: API validity, value compatibility, semantic fidelity; annotation of flagged replies
     web.py          web chat UI instead of the API: prompt export (no ground truth), reply import into the same format
 assets/
   panda_push.xml    task-A scene: table, block, target marker, sensors
@@ -1149,7 +1200,8 @@ docs/media/         short demo videos of task A
 hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge;
                     task B: train_value_open.sbatch (RLOC_TRAIN_SEED), eval_open_seeds.sbatch for the three-seed comparison,
                     compare_open_llm.sbatch for the LLM-written rewards (RLOC_LLM_TASK=push: task A);
-                    task C: train_place_v2.sbatch for the retraining arms, compare_place.sbatch for one cell per array task)
+                    task C: train_place_v2.sbatch for the retraining arms, compare_place.sbatch for one cell per array task,
+                    compare_place_llm.sbatch for the LLM-written rewards)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
                     train_value_l2r.py, compare_l2r.py,
                     run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
@@ -1158,9 +1210,10 @@ scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compa
                     translate.py, compare_open_llm.py, pair_open_llm.py,
                     task C: run_place.py, collect_place_demos.py, train_value_place.py, eval_place_snapshots.py,
                     check_place_selection.py, compare_place.py, time_place.py, merge_place_compare.py,
-                    pair_place_runs.py, diagnose_place_value.py, ablate_place_rollouts.py, make_b_handoff.py
+                    pair_place_runs.py, diagnose_place_value.py, ablate_place_rollouts.py, make_b_handoff.py,
+                    compare_place_llm.py, place_fidelity.py (LLM-written rewards)
 data/               handoff_b_scripted_seed500.json: task B's end states, the starts of task C after task B
-                    instructions/open.yaml, push.yaml: task B and A instructions for the reward translator; translations/: its saved replies;
+                    instructions/open.yaml, push.yaml, place.yaml: task B, A and C instructions for the reward translator; translations/: its saved replies;
                     web/: prompts exported for web chat UIs and the replies pasted back (replies/*.md)
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
@@ -1174,4 +1227,5 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
 * Task B: running the reward translator against the API (both templates, with and without the ranges); acting on the `V(palm 0) + LLM` result (retrain V with more palm-weighted ψ near the handle, or condition it on the goal terms only); training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
-* Task A's reward translator: the closed-loop runs of the subagent rewards. The reward translator for task C; its ψ is hand-written for now, in the reward API's format.
+* Task A's reward translator: the closed-loop runs of the subagent rewards.
+* Task C's reward translator: sampling replies (subagents, with and without the ranges), annotating the flagged ones, the closed-loop runs on `seed = 500`, then the confirmation on `seed = 501`. Whether the result depends on the value's training seed (seeds 1 and 2 exist) is untested.

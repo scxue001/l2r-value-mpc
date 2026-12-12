@@ -165,3 +165,13 @@ class ZeroTermValue:
         psi = psi.clone()
         psi[..., self.index] = 0.0
         return self.net(x, psi)
+
+
+class FixedPsiValue:
+    """The value conditioned on one fixed psi [P], whatever psi the planner's stage cost uses."""
+
+    def __init__(self, net, psi):
+        self.net, self.psi = net, psi
+
+    def __call__(self, x, psi):
+        return self.net(x, self.psi.to(psi).expand(psi.shape))

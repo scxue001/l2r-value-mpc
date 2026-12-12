@@ -9,7 +9,8 @@ the psi distribution it was trained on.
 
 Experiments read the saved translations, never the API, so they are
 reproducible and CI needs no credentials (scripts/compare_open_llm.py for task B,
-scripts/compare_push_llm.py for task A, --task push).
+scripts/compare_push_llm.py for task A, --task push, scripts/compare_place_llm.py for task C,
+--task place).
 
 Which model answers is a profile of configs/llm.yaml (--llm; Anthropic models, or any
 OpenAI-compatible API such as OpenAI, Gemini, OpenRouter or a local vLLM / Ollama server);
@@ -27,6 +28,7 @@ Usage:
   python scripts/translate.py --template l2r --samples 5 --no-ranges
   python scripts/translate.py --only halfway,crack --samples 1
   python scripts/translate.py --task push --dry-run                 # task A: push the block by an offset
+  python scripts/translate.py --task place --dry-run                # task C: put the block in the drawer
   python scripts/translate.py --llm sonnet --no-fallbacks
   python scripts/translate.py --llm openai --model <model name>          # needs OPENAI_API_KEY
   python scripts/translate.py --llm local --model <model name> --base-url http://localhost:11434/v1
@@ -67,7 +69,8 @@ from rloc.llm.tasks import make_task
 from rloc.llm.translate import summarize, translate
 from rloc.llm.web import MODES, check_manifest, export_web, import_web
 
-CONFIGS = {"open": "configs/panda_drawer_open.yaml", "push": "configs/panda_push.yaml"}
+CONFIGS = {"open": "configs/panda_drawer_open.yaml", "push": "configs/panda_push.yaml",
+           "place": "configs/panda_drawer_place.yaml"}
 
 
 def default_out(args, profile) -> Path:

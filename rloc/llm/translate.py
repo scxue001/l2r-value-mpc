@@ -89,4 +89,5 @@ def summarize(entry: dict, task: Optional[Task] = None) -> dict:
         "modal_weights": modal.weights if modal else None,
         **err_cols,
         "palm_term_rate": sum(palm) / len(palm) if palm else None,
+        **(task.extra_columns(entry) if task is not None else {}),
     }
