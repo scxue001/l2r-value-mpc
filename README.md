@@ -1185,6 +1185,17 @@ bash hpc/submit_compare.sh
 * Every array task uses the same episodes, because they depend only on the config's seed.
 * Each task saves after every (controller, horizon) run, so a task that times out keeps what it finished.
 
+**Training seeds of the task-A value on the held-out region.** Two more seeds of the same recipe and demonstrations (seed 0 is `checkpoints/value_push_ens*.pt`), then every controller on new episodes with targets in the held-out box:
+
+```bash
+sbatch -A <account> -p <partition> --export=ALL,RLOC_TRAIN_SEED=1 hpc/train_value_push.sbatch
+sbatch -A <account> -p <partition> --export=ALL,RLOC_TRAIN_SEED=2 hpc/train_value_push.sbatch
+sbatch -A <account> -p <partition> hpc/eval_push_seeds.sbatch      # 9 cells, one per array task
+.venv/bin/python scripts/pair_push_runs.py results/push_seeds/parts --plot results/push_seeds/seeds.png
+```
+
+Without `sbatch`, one `nohup` command runs all of it in order (see below). `RLOC_TRAIN_SEED` writes to `results/push_value_s<seed>/`. `hpc/eval_push_seeds.sbatch` runs goal only, L2R, push-point and both "V + …" controllers with each seed's value, and takes `RLOC_EVAL_SEED` (1), `RLOC_EVAL_EPISODES` (64), `RLOC_EVAL_HORIZONS` (3,5,10), `RLOC_EVAL_SETS` (`held-out`), `RLOC_EVAL_ROUND` (20) and `RLOC_EVAL_OUT` (`results/push_seeds`). `compare_push.py --seed` draws new episodes and `--sets` picks the unseen or held-out set; every run writes `episodes.csv` for `pair_push_runs.py` (Wilson intervals and McNemar tests, as for task B).
+
 **Task C.** Retrain one value arm (40 rounds, about 3 h on 24 CPUs), then score its snapshots on the selection starts:
 
 ```bash
@@ -1221,6 +1232,12 @@ nohup bash hpc/collect_push_demos.sbatch >> logs/push_demos.log 2>&1 &
 
 ```bash
 nohup bash hpc/train_value_push.sbatch >> logs/train_push.log 2>&1 &
+```
+
+Task A's value seeds 1 and 2, then the held-out test (finished eval cells are skipped when rerun):
+
+```bash
+mkdir -p logs; nohup bash -c 'for s in 1 2; do RLOC_TRAIN_SEED=$s bash hpc/train_value_push.sbatch; done; for i in 0 1 2 3 4 5 6 7 8; do SLURM_ARRAY_TASK_ID=$i RLOC_EVAL_SEED=1 RLOC_EVAL_EPISODES=64 RLOC_EVAL_HORIZONS=3,5,10 RLOC_EVAL_OUT=results/push_seeds bash hpc/eval_push_seeds.sbatch; done' >> logs/task_a_seeds.log 2>&1 &
 ```
 
 * The `#SBATCH` lines are then ignored. The run uses the session's CPUs and stops when the session ends; running the same command again continues from the last finished round (or chunk of demonstrations). `>>` appends, so the log keeps the earlier rounds.
@@ -1297,6 +1314,7 @@ docs/media/         short demo videos of task A
 hpc/                SLURM job scripts (setup, demonstrations, value training, snapshot scoring, comparison array + merge;
                     task B: train_value_open.sbatch (RLOC_TRAIN_SEED), eval_open_seeds.sbatch for the three-seed comparison,
                     compare_open_llm.sbatch for the LLM-written rewards (RLOC_LLM_TASK=push: task A);
+                    task A seeds: train_value_push.sbatch (RLOC_TRAIN_SEED), eval_push_seeds.sbatch on the held-out region;
                     task C: train_place_v2.sbatch for the retraining arms, compare_place.sbatch for one cell per array task,
                     compare_place_llm.sbatch for the LLM-written rewards)
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
