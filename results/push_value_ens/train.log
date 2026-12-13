@@ -1,0 +1,46 @@
+nohup: ignoring input
+job 54332 on b-10-9, cpus ?, Thu Dec  3 03:11:11 UTC 2026
+threads 24
+demonstrations: 242 successful episodes, 16184 states (<repo>/checkpoints/push_demos.pt)
+pretrained on 30000 demonstration states: loss 0.0273, mean cost 0.450 (47s)
+iter   1  target mean 1.027 max 7.549  loss 0.0244  129.0s  
+iter   2  target mean 1.327 max 6.656  loss 0.0196  137.2s  
+iter   3  target mean 1.448 max 8.451  loss 0.0218  153.0s  
+iter   4  target mean 1.666 max 7.703  loss 0.0218  147.4s  
+iter   5  target mean 1.712 max 12.617  loss 0.0328  157.0s  bellman_mae 0.2841  target_mean_heldout 2.8572  demo_corr 0.7005  demo_mae 0.3635  spread_heldout 0.2727  spread_demo 0.1328  success 0.5000  moved 0.7500  final_err_cm 1.7345  eval_s 87.4520
+iter   6  target mean 1.754 max 11.007  loss 0.0111  150.2s  
+iter   7  target mean 1.643 max 11.249  loss 0.0103  148.1s  
+iter   8  target mean 1.576 max 11.322  loss 0.0075  147.4s  
+iter   9  target mean 1.623 max 9.886  loss 0.0105  151.1s  
+iter  10  target mean 1.549 max 11.404  loss 0.0097  139.0s  bellman_mae 0.3243  target_mean_heldout 3.1266  demo_corr 0.7007  demo_mae 0.3396  spread_heldout 0.2674  spread_demo 0.1139  success 0.6250  moved 1.0000  final_err_cm 0.9621  eval_s 64.2332
+iter  11  target mean 1.480 max 12.195  loss 0.0058  146.3s  
+iter  12  target mean 1.571 max 11.681  loss 0.0046  148.7s  
+iter  13  target mean 1.538 max 14.813  loss 0.0058  138.8s  
+iter  14  target mean 1.508 max 11.019  loss 0.0043  145.6s  
+iter  15  target mean 1.410 max 12.084  loss 0.0039  144.4s  bellman_mae 0.3106  target_mean_heldout 3.2118  demo_corr 0.7227  demo_mae 0.3161  spread_heldout 0.2397  spread_demo 0.0933  success 0.6250  moved 0.8750  final_err_cm 1.3255  eval_s 69.1381
+iter  16  target mean 1.458 max 12.150  loss 0.0053  136.5s  
+iter  17  target mean 1.555 max 11.220  loss 0.0075  147.8s  
+iter  18  target mean 1.336 max 11.984  loss 0.0050  141.2s  
+iter  19  target mean 1.485 max 10.938  loss 0.0047  148.8s  
+iter  20  target mean 1.380 max 11.008  loss 0.0051  136.5s  bellman_mae 0.3117  target_mean_heldout 2.9806  demo_corr 0.7316  demo_mae 0.3082  spread_heldout 0.2563  spread_demo 0.0975  success 0.5000  moved 1.0000  final_err_cm 1.6737  eval_s 53.4125
+iter  21  target mean 1.404 max 12.746  loss 0.0046  149.7s  
+iter  22  target mean 1.375 max 12.179  loss 0.0041  137.2s  
+iter  23  target mean 1.323 max 13.071  loss 0.0038  137.4s  
+iter  24  target mean 1.374 max 12.840  loss 0.0041  137.5s  
+iter  25  target mean 1.324 max 10.885  loss 0.0035  150.0s  bellman_mae 0.2810  target_mean_heldout 3.0998  demo_corr 0.7442  demo_mae 0.3110  spread_heldout 0.2316  spread_demo 0.0956  success 0.7500  moved 1.0000  final_err_cm 0.7155  eval_s 57.7896
+iter  26  target mean 1.295 max 12.745  loss 0.0045  155.5s  
+iter  27  target mean 1.293 max 12.160  loss 0.0041  138.4s  
+iter  28  target mean 1.233 max 16.470  loss 0.0031  151.4s  
+iter  29  target mean 1.267 max 11.151  loss 0.0047  140.8s  
+iter  30  target mean 1.222 max 13.021  loss 0.0038  154.7s  bellman_mae 0.2521  target_mean_heldout 3.0303  demo_corr 0.7227  demo_mae 0.2971  spread_heldout 0.2243  spread_demo 0.0899  success 0.5000  moved 1.0000  final_err_cm 1.2222  eval_s 70.4284
+iter  31  target mean 1.328 max 11.096  loss 0.0029  149.7s  
+iter  32  target mean 1.171 max 10.681  loss 0.0034  147.8s  
+iter  33  target mean 1.381 max 13.276  loss 0.0042  143.5s  
+iter  34  target mean 1.220 max 10.264  loss 0.0032  142.8s  
+iter  35  target mean 1.254 max 11.860  loss 0.0051  138.0s  bellman_mae 0.3059  target_mean_heldout 2.9347  demo_corr 0.7280  demo_mae 0.3092  spread_heldout 0.2751  spread_demo 0.1120  success 0.2500  moved 0.7500  final_err_cm 8.4885  eval_s 61.3806
+iter  36  target mean 1.378 max 10.182  loss 0.0038  141.8s  
+iter  37  target mean 1.318 max 12.546  loss 0.0034  139.8s  
+iter  38  target mean 1.260 max 13.673  loss 0.0030  149.4s  
+iter  39  target mean 1.181 max 11.583  loss 0.0028  139.5s  
+iter  40  target mean 1.305 max 13.378  loss 0.0030  140.9s  bellman_mae 0.2820  target_mean_heldout 2.9097  demo_corr 0.7017  demo_mae 0.3147  spread_heldout 0.2244  spread_demo 0.0945  success 1.0000  moved 1.0000  final_err_cm 0.6686  eval_s 54.4996
+total 6305s, saved checkpoints/value_push_ens.pt

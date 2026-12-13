@@ -11,17 +11,23 @@ The long-horizon reference is "goal only" / "L2R" at large H.
 Episodes run on the "real" model (2 ms, all collisions); the MPC plans on the
 planner model.  Test sets: "unseen" targets (training distribution, never
 used in training) for the sweep, and the held-out target region at the
-horizons in --heldout-horizons.  The episodes depend only on the config's
-seed, so separate jobs see the same episodes.
+horizons in --heldout-horizons (--sets picks one of the two).  The episodes
+depend only on the seed, so separate jobs see the same episodes.  --seed
+replaces the config's eval.seed: it draws new start states and targets
+(generator seed + 500) and sets the MPPI seed of every controller (seed + 1).
 
-Outputs (--out, default results/push_compare/): horizon_sweep.csv, runs.pt
-(rows + palm/block paths, used by --merge), horizon_sweep.png, paths_H5.png, paths_H20.png
+Outputs (--out, default results/push_compare/): horizon_sweep.csv, episodes.csv
+(one row per episode, for scripts/pair_push_runs.py), runs.pt (rows, episodes and
+palm/block paths, used by --merge), horizon_sweep.png, paths_H5.png, paths_H20.png
 
 Usage:
   python scripts/compare_push.py [--horizons 1,3,5] [--controllers "goal only,V + goal only"]
   # split over jobs (e.g. a SLURM array), then combine:
   python scripts/compare_push.py --controllers L2R --out results/push_compare/parts/L2R
   python scripts/compare_push.py --merge results/push_compare/parts/* --out results/push_compare
+  # held-out region only, new episodes, another value (hpc/eval_push_seeds.sbatch):
+  python scripts/compare_push.py --sets held-out --heldout-horizons 3,5,10 --seed 1 --episodes 64 \
+      --controllers "V + goal only" --ckpt results/push_value_s1/checkpoints/value_push_ens_r20.pt
 """
 
 from __future__ import annotations
@@ -54,15 +60,25 @@ COLORS = {"goal only": "tab:gray", "L2R": "tab:orange", "push-point": "tab:green
 
 def write_csv(rows: list[dict], path: Path) -> None:
     with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, list(rows[0]))
+        w = csv.DictWriter(f, list(dict.fromkeys(k for r in rows for k in r)), restval="")  # older rows lack some keys
         w.writeheader()
         w.writerows(rows)
+
+
+def episode_rows(st, set_name: str, name: str, H: int, seed: int, ckpt: str) -> list[dict]:
+    """One row per episode of a run, for paired comparisons across controllers and value seeds."""
+    return [{"set": set_name, "controller": name, "H": H, "seed": seed, "episode": i,
+             "success": int(st.success[i]), "moved": int(st.moved[i]),
+             "final_err_cm": round(100 * st.final_err[i].item(), 2), "ckpt": ckpt}
+            for i in range(len(st.success))]
 
 
 def plot(rows: list[dict], paths: dict, starts: dict, out: Path, dt: float) -> None:
     """horizon_sweep.png (unseen targets) and paths_H{H}.png (palm/block paths at H = 5 and 20, if run)."""
     names = [c for c in CONTROLLERS if any(r["controller"] == c for r in rows)]
     horizons = sorted({r["H"] for r in rows if r["set"] == "unseen"})
+    if not horizons:  # held-out region only: nothing to plot
+        return
     fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
     for name in names:
         r = sorted((x for x in rows if x["set"] == "unseen" and x["controller"] == name), key=lambda x: x["H"])
@@ -108,8 +124,15 @@ def plot_paths(rows: list[dict], paths: dict, starts: dict, names: list[str], Hp
     plt.close(fig)
 
 
+def save_runs(rows: list[dict], episodes: list[dict], paths: dict, starts: dict, out: Path) -> None:
+    write_csv(rows, out / "horizon_sweep.csv")
+    if episodes:
+        write_csv(episodes, out / "episodes.csv")
+    atomic_save({"rows": rows, "episodes": episodes, "paths": paths, "starts": starts}, out / "runs.pt")
+
+
 def merge(dirs: list[str], out: Path, dt: float) -> None:
-    rows, paths, starts = [], {}, None
+    rows, episodes, paths, starts = [], [], {}, None
     for d in dirs:
         f = Path(d) / "runs.pt"
         if not f.exists():
@@ -117,12 +140,12 @@ def merge(dirs: list[str], out: Path, dt: float) -> None:
             continue
         r = torch.load(f, weights_only=False)
         rows += r["rows"]
+        episodes += r.get("episodes", [])  # runs.pt written before episodes.csv existed has none
         paths.update(r["paths"])
         starts = starts or r["starts"]
     if not rows:
         sys.exit("nothing to merge")
-    write_csv(rows, out / "horizon_sweep.csv")
-    atomic_save({"rows": rows, "paths": paths, "starts": starts}, out / "runs.pt")
+    save_runs(rows, episodes, paths, starts, out)
     plot(rows, paths, starts, out, dt)
     print(f"merged {len(rows)} rows from {len(dirs)} dirs into {out}")
 
@@ -135,7 +158,10 @@ def main():
     ap.add_argument("--horizons", default=None, help="comma-separated, overrides compare.horizons")
     ap.add_argument("--controllers", default=",".join(CONTROLLERS), help="comma-separated subset")
     ap.add_argument("--heldout-horizons", default="5", help="horizons also run on the held-out region")
+    ap.add_argument("--sets", default="unseen,held-out", help="comma-separated: unseen, held-out")
     ap.add_argument("--episodes", type=int, default=None)
+    ap.add_argument("--seed", type=int, default=None,
+                    help="overrides eval.seed: new episodes and MPPI seed (same --seed = paired episodes)")
     ap.add_argument("--threads", type=int, default=None, help="CPU threads (default: the job's allocation)")
     ap.add_argument("--merge", nargs="+", default=None, metavar="DIR",
                     help="combine the runs.pt of earlier (partial) runs into --out and plot; runs nothing")
@@ -154,7 +180,13 @@ def main():
     unknown = set(names) - set(CONTROLLERS)
     if unknown:
         sys.exit(f"unknown controllers {sorted(unknown)}; choose from {CONTROLLERS}")
+    set_names = [s.strip() for s in args.sets.split(",") if s.strip()]
+    if not set_names or set(set_names) - {"unseen", "held-out"}:
+        sys.exit(f"--sets {args.sets!r}: choose from unseen, held-out")
     n_ep = args.episodes or cc["num_episodes"]
+    if args.seed is not None:
+        cfg["eval"]["seed"] = args.seed
+    seed = cfg["eval"]["seed"]
     plan, real, reward = make_push_envs(cfg, n_threads=threads)
 
     net = None
@@ -165,10 +197,12 @@ def main():
             sys.exit(f"{ckpt} not found: train it with  python scripts/train_value_push.py")
         net = load_push_value(ckpt, plan, reward)
 
-    g = seeded(cfg["eval"]["seed"] + 500)
+    g = seeded(seed + 500)
     hb = cfg["value"]["holdout_box"]
+    # both sets are always drawn, in this order, so --sets does not change the episodes
     sets = {"unseen": real.sample_episodes(n_ep, g, exclude=hb),
             "held-out": real.sample_episodes(n_ep, g, region=hb)}
+    sets = {k: v for k, v in sets.items() if k in set_names}
     starts = {k: (x0[:, plan.sl_box_pos][:, :2], t) for k, (x0, t) in sets.items()}
 
     def controller(name, H):
@@ -177,7 +211,7 @@ def main():
     def psi_for(name, targets):
         return push_controller_psi(cfg, plan, reward, name, targets)
 
-    rows, paths = [], {}
+    rows, episodes, paths = [], [], {}
     for set_name, (x0, targets) in sets.items():
         for H in (horizons if set_name == "unseen" else held_h):
             for name in names:
@@ -186,16 +220,17 @@ def main():
                 st = run_push_episodes(real, reward, controller(name, H), x0, psi, cc["max_steps"])
                 ms = 1e3 * time_per_step(controller(name, H), real, x0, psi, cfg["eval"]["timing_steps"])
                 s = st.summary(real.dt)
+                ckpt_name = str(args.ckpt or cc["value_ckpt"]) if name.startswith("V") else ""
                 rows.append({"set": set_name, "controller": name, "H": H, **s, "ms_per_step": ms,
-                             "threads": threads})
+                             "threads": threads, "ckpt": ckpt_name, "seed": seed, "episodes": n_ep})
+                episodes += episode_rows(st, set_name, name, H, seed, ckpt_name)
                 paths[(set_name, name, H)] = torch.cat([st.traj[..., plan.sl_palm], st.traj[..., plan.sl_box_pos]], -1)
                 print(f"{set_name:8s} H={H:3d} {name:14s} success {s['success_rate']:.2f}  moved "
                       f"{s['moved_rate']:.2f}  err {s['median_final_err_cm']:5.1f} cm  t_succ "
                       f"{s['mean_time_success']:4.1f} s  {ms:6.1f} ms/step  ({time.perf_counter() - t0:.0f}s)",
                       flush=True)
                 # written after every run, so a job that hits its time limit keeps what it finished
-                write_csv(rows, out / "horizon_sweep.csv")
-                atomic_save({"rows": rows, "paths": paths, "starts": starts}, out / "runs.pt")
+                save_runs(rows, episodes, paths, starts, out)
 
     plot(rows, paths, starts, out, real.dt)
     plan.close()

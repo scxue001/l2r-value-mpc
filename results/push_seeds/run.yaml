@@ -1,0 +1,50 @@
+# Task A: three training seeds of the value, tested on the held-out target region.
+# Provenance of results/push_seeds/ and results/push_value_s{1,2}/.  No checkpoint selection was done
+# for this test: round 20 was fixed before the runs for every seed (seed 0's round 20 had been chosen
+# earlier by scripts/eval_push_snapshots.py on 32 separate episodes; see the README).
+
+code: feat/push-value-seeds at 42f5e41 (the commit pushed for these runs)
+config: configs/panda_push.yaml   # unchanged since f5e7606, the commit seed 0 was trained with
+demonstrations: checkpoints/push_demos.pt   # 242 successful push-point H = 20 episodes, the same file for every seed
+
+values:
+  s0:
+    trained: 2026-12-02, cluster, 24 CPUs, 40 rounds (the README's value)
+    checkpoint: checkpoints/value_push_ens_r20.pt
+    history: results/push_value_ens/history.csv
+    log: results/push_value_ens/train.log
+  s1:
+    override: value.seed = 1   # RLOC_TRAIN_SEED=1 hpc/train_value_push.sbatch
+    trained: 2026-12-12/13, Open OnDemand (no sbatch), 24 threads, 40 rounds
+    interrupted: resumed from the resume file after rounds 26 and 36 (after the evaluated round 20)
+    checkpoint: results/push_value_s1/checkpoints/value_push_ens_r20.pt   # not in git
+    history: results/push_value_s1/history.csv
+  s2:
+    override: value.seed = 2
+    trained: 2026-12-13, Open OnDemand, 24 threads, 40 rounds, not interrupted
+    checkpoint: results/push_value_s2/checkpoints/value_push_ens_r20.pt   # not in git
+    history: results/push_value_s2/history.csv
+  log_s1_s2_and_eval: results/push_seeds/task_a_seeds.log   # scratch path replaced by <repo>
+
+evaluation:
+  set: held-out   # targets inside value.holdout_box x [0.60, 0.75], y [0.15, 0.30], never used in training
+  episode_seed: 1 # compare_push.py --seed 1: episodes from generator seed 501, MPPI seed 2; the README's sweep used seed 0
+  episodes_per_cell: 64
+  horizons: [3, 5, 10]
+  value_round: 20
+  model: real (2 ms, all collisions), 250 steps, 256 samples, 1 iteration, best-sample update
+  controllers: [goal only, L2R, push-point, V + goal only (s0, s1, s2), V + L2R (s0, s1, s2)]
+  paired: every cell runs the same 64 episodes, so outcomes pair episode by episode
+
+commands:
+  run: >-
+    nohup bash -c 'for s in 1 2; do RLOC_TRAIN_SEED=$s bash hpc/train_value_push.sbatch; done;
+    for i in 0 1 2 3 4 5 6 7 8; do SLURM_ARRAY_TASK_ID=$i RLOC_EVAL_SEED=1 RLOC_EVAL_EPISODES=64
+    RLOC_EVAL_HORIZONS=3,5,10 RLOC_EVAL_OUT=results/push_seeds bash hpc/eval_push_seeds.sbatch; done'
+  analysis: .venv/bin/python scripts/pair_push_runs.py results/push_seeds/parts --plot results/push_seeds/seeds.png > results/push_seeds/paired.md
+
+files:
+  parts/<cell>/episodes.csv: one row per episode (success, block moved, final error, value checkpoint)
+  parts/<cell>/horizon_sweep.csv: per-horizon summary (ms_per_step there is from a shared node and not comparable)
+  paired.md: per-cell rates with 95% Wilson intervals, McNemar tests against the baselines and between seeds
+  seeds.png: success against H, 95% intervals

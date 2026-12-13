@@ -21,7 +21,10 @@ Outputs: checkpoints/value_push.pt (the network), checkpoints/value_push.resume.
 forth, so the last round is not always the best), results/push_value/{learning_curve.png, history.csv}
 
 Usage: python scripts/train_value_push.py [--config configs/panda_push.yaml] [--iterations N]
-       [--threads N] [--resume]
+       [--threads N] [--resume] [--set seed=1 ...]
+
+--set overrides value.* settings; with seed=<s> (and its own --ckpt and --out)
+it trains another training seed of the same recipe (hpc/train_value_push.sbatch).
 
 --resume continues from the resume file if it exists (e.g. after a cluster
 time limit); rerunning the same command is then safe.
@@ -114,10 +117,17 @@ def main():
     ap.add_argument("--resume", action="store_true", help="continue from <ckpt>.resume.pt if it exists")
     ap.add_argument("--init", default=None, help="warm start: initial network (and normalization) from a checkpoint")
     ap.add_argument("--demos", default=None, help="demonstrations file (default: demos.path)")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
+                    help="override value.* settings, e.g. --set seed=1 or states_per_iter=256 eval_every=1")
     args = ap.parse_args()
     threads = setup_threads(args.threads)
     cfg = load_config(args.config)
     vc = cfg["value"]
+    for kv in args.set:
+        k, v = kv.split("=", 1)
+        if k not in vc:
+            sys.exit(f"unknown value setting {k!r}")
+        vc[k] = type(vc[k])(v) if not isinstance(vc[k], bool) else v.lower() in ("1", "true", "yes")
     if args.iterations is not None:
         vc["iterations"] = args.iterations
     out = maybe_mkdir(args.out)
