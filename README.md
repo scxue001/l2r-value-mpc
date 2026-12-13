@@ -27,7 +27,7 @@ This repository contains the toy problem (key and door), task A on a simulated F
   * reward + exact value.
 * **Evaluation:** closed-loop success, stages completed, steps, cost and time per step, plus value error against the exact solution.
 * **L2R reward on the toy, with and without the value.** The reward an L2R template writes (goal + "point close to the switch") never solves the toy, at any horizon up to 60 or any weight. With a value trained for that reward, it succeeds in 93% of section 4's episodes at H = 5 (84–100% over three training seeds, 1.0 ms per step). That is more than the same value with the goal-only reward (65%), and about the same as the goal-only value of section 3 (92%). See [section 5](#5-the-l2r-reward-with-and-without-the-learned-value).
-* **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. Without a value, the controllers need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. With the learned value, the goal-only reward succeeds in 75% of episodes at a 0.2 s plan that runs in real time (12% without it), and in 100% at 0.4 s. Getting there took long-horizon demonstrations to seed value iteration (the short-horizon controller never pushes the block, so plain value iteration never sees pushing) and a pessimistic value ensemble (otherwise the planner steers into states where V is wrongly low). See [Task A](#task-a-push-a-block-to-a-target).
+* **Franka Panda task A** (push a block to a target) in MuJoCo, batched through `mujoco.rollout` behind the same environment interface. Reward terms follow the L2R manipulation API. The same controllers and value iteration are used, with a planner model and a separate "real" model. Without a value, the controllers need 0.8–1.6 s plans (5–7.5× slower than real time) for 90% success. With the learned value, the goal-only reward succeeds in 75% of episodes at a 0.2 s plan that runs in real time (12% without it), and in 100% at 0.4 s (16 episodes, targets from the training distribution). On 64 episodes with targets in a region no value saw in training, the value significantly improves the goal-only reward at H = 3, 5 and 10 for all three training seeds. With two of the three seeds, V + goal only is also significantly above hand-written push-point shaping at H = 5 and 10. For the third (seed 1), the difference from push-point is not significant at any horizon; its training diagnostics differed from the other seeds' from round 10 on. Getting there took long-horizon demonstrations to seed value iteration (the short-horizon controller never pushes the block, so plain value iteration never sees pushing) and a pessimistic value ensemble (otherwise the planner steers into states where V is wrongly low). See [Task A](#task-a-push-a-block-to-a-target) and [its three training seeds](#three-training-seeds-of-the-value-task-a).
 * **Franka Panda task C** (put a block in a drawer: grasp, lift, carry, release). Without a value, no horizon works. The goal-only reward never touches the block, and L2R grasps it but places at most 4 of 32 held-out blocks at any horizon up to 139 ms per step. The instructor asked whether short-horizon MPC with the learned value beats long-horizon MPC without it at the same compute time. It does: at H = 5 (22–28 ms per step), V + L2R places 18 of 32 (+14/−0 against L2R at H = 10, which takes about twice the time, p < 0.001). With fewer samples, so that L2R and staged shaping at H = 10, 20 and 40 simulate as many planner steps as V + L2R at H = 5, they place 0–4 of 32. A test fixed in advance on 128 new episodes (seed 501) confirms it: V + L2R at H = 5 places 61 of 128, against 39 for the best hand-written staged reward inside the control period (p = 0.005) and 7 for L2R at H = 10. That took retraining the value with hand-orientation features and rollouts started from every phase, and a selection rule fixed in advance. Two more training seeds of the value do not repeat the gain over staged shaping at H = 5 (38 and 53 of 128 against 39; p = 1.0 and 0.08), but still beat L2R at H = 10 (p < 0.001); at H = 10, slower than the control period, both place 85 of 128. Task C also starts from task B's end states, after the hand lets go of the handle and returns home over the cabinet. There V + L2R still places 11–15 of 32 blocks, against at most 2 without the value. Over all controllers it places slightly fewer than from task C's own starts, and about half of that difference comes from task B leaving the drawer less open. See [Task C](#task-c-put-the-block-in-the-drawer).
 * **LLM reward translator for task B.** An instruction becomes L2R-style calls (`direct` or a two-stage `l2r` prompt). The calls are parsed without executing anything and checked against the ψ ranges the value was trained on. Only rewards inside them are run, with the trained value unchanged, against the hand-written reward for the same instruction. Rewards sampled from Sonnet and Haiku (as Claude Code subagents, no API) were run in closed loop. When the LLM adds the palm-to-handle term, as L2R does, its reward needs no value: it is on target in 125 of 144 paired episodes at H = 3, where the goal-only reward reaches none, and adding the value lowers that to 57. When it writes only the drawer term, the value is what makes it work. For task A (push the block by an offset the LLM writes as dx, dy), the LLM got every sign and axis right, but its rewards need the value: without it they are on target in at most 8 of 160 episodes at H = 3 and 5, with it in 43–111. For task C (put the block in the drawer), with the trained ranges in the prompt every reply was usable, and the value lifts the LLM's rewards from 1–4% to 34–46% placed at H = 5 (+30 to +44 points on the two seeds), though whether they match `V + goal only` is unresolved; but the same prompts also turned "then close the drawer" and "at the back" into ordinary placements, almost always without a word. See [Rewards written by an LLM](#rewards-written-by-an-llm), [task A's](#rewards-written-by-an-llm-task-a) and [task C's](#rewards-written-by-an-llm-task-c).
 * **Tests:** 173 unit tests covering the reward API, the LLM reward translator (parsing, validation, ψ, prompts, model profiles, web export and import, with canned replies), the toy's L2R reward, MPC, both environments, shaping, exact value, value iteration, value ensembles, demonstrations, arm episodes, task-C selection/diagnostics/rollout continuation/transfer/value features/staged shaping/starts from task B, resuming value iteration, cluster helpers and headless imports. They run on every pull request (see [Continuous integration](#continuous-integration)).
@@ -416,7 +416,7 @@ The shortest horizon reaching at least 90% success:
 What the sweep shows:
 
 * **The learned value brings the push down to a real-time horizon.** With V, the goal-only reward succeeds in 75% of episodes at H = 5 (a 0.2 s plan, 30 ms per step, inside the 40 ms budget) against 12% without it, and in all 16 at H = 10. Without a value, no controller reaches 90% below H = 20. The palm pushes the block toward the target instead of idling (paths at H = 5). Evaluating the 5-network ensemble adds almost nothing to the time per step; the time goes into the physics rollouts.
-* **V carries over to the held-out target region**, which it never saw in training: 75% (V + goal only) and 50% (V + L2R) at H = 5, against 0–12% for the baselines.
+* **V carries over to the held-out target region**, which it never saw in training: 75% (V + goal only) and 50% (V + L2R) at H = 5, against 0–12% for the baselines. These are 16 episodes. On 64 new held-out episodes the same value reaches 53% and 47%, against 6–33% for the baselines. That larger test, with two more training seeds, is the main held-out result ([Three training seeds of the value](#three-training-seeds-of-the-value-task-a)).
 * **V + L2R is weaker than V + goal only** (56% against 75% at H = 5, 88% against 100% at H = 10), with more table contact (32 against 5 contact steps per episode at H = 5). Both weightings are in V's training distribution, so the gap most likely comes from the palm term itself, which pulls the palm to the block centre rather than behind it, as it does for plain L2R.
 * **Below H = 5, V is not enough.** At H = 1 a single 40 ms step is too short to act on V (6%). At H = 2–3 success is around 40% (the dip from 0.44 to 0.38 is within noise of 16 episodes).
 * **At H = 40, V no longer helps** (88%, against 94% for goal only alone): the plan already reaches the target, and longer plans are harder to optimise with 256 samples.
@@ -486,6 +486,84 @@ Trained for 40 rounds (about 105 minutes on 24 cluster CPUs), on top of the same
 Success rises over the first 20 rounds and then stays between 44% and 69%; with 32 episodes one standard deviation is about 0.09, so the rounds after 15 are close to each other. The 8-episode check during training is too small to choose a round: it swung from 2 to 8 of 8 between rounds 35 and 40. The comparison above uses round 20. Round 40 gives the same comparison result (75% at H = 5, 94% at H = 10 with the goal-only reward), so the result does not hinge on the choice. The same snapshot can also score up to 0.06 differently on another machine, because small floating-point differences change the contacts.
 
 ![task A learning curve](results/push_value_ens/learning_curve.png)
+
+### Three training seeds of the value (task A)
+
+The comparison above uses one value (training seed 0, round 20) and 16 episodes per cell, and runs the held-out target region at H = 5 only. To test whether the value's advantage on that region depends on the one training run, the value was trained again with `value.seed` = 1 and 2: the same recipe, configuration and demonstrations; the seed sets the initial weights, the sampled states, ψ and the rollouts. Every controller was then rerun on 64 new held-out episodes per cell (`--seed 1`: episodes from generator seed 501, which no earlier task-A run used), with targets inside the held-out box that no seed saw in training. Round 20, the round of the comparison above, was fixed before the runs for seeds 1 and 2, and none of their snapshots was scored. Seed 0's round 20 had been chosen earlier, on 32 separate episodes outside the held-out region, so seed 0 is not a blind draw in the way seeds 1 and 2 are. Training ran in an Open OnDemand session with 24 threads: 40 rounds took 1 h 46 min for seed 2. Seed 1 was interrupted twice and resumed from its saved training state after rounds 26 and 36, both after the evaluated round.
+
+**This 64-episode test is task A's main result on the held-out region.** The 16-episode numbers above are kept as they were run.
+
+Successes out of 64 (block within 2 cm of the target for 0.48 s, upright; real model, 256 samples per step, 250 steps):
+
+| controller | H = 3 | H = 5 | H = 10 |
+|---|---|---|---|
+| goal only | 0 (0%) | 4 (6%) | 28 (44%) |
+| L2R | 4 (6%) | 4 (6%) | 27 (42%) |
+| push-point | 14 (22%) | 21 (33%) | 37 (58%) |
+| V + goal only, seed 0 / 1 / 2 | 21 / 14 / 18 | 34 / 22 / 33 | 63 / 46 / 59 |
+| V + goal only, mean over seeds | 17.7 (28%) | 29.7 (46%) | 56.0 (88%) |
+| V + L2R, seed 0 / 1 / 2 | 18 / 8 / 25 | 30 / 12 / 32 | 49 / 38 / 54 |
+| V + L2R, mean over seeds | 17.0 (27%) | 24.7 (39%) | 47.0 (73%) |
+
+![task A with three training seeds of the value, held-out region](results/push_seeds/seeds.png)
+
+Every cell runs the same 64 episodes (start state, target and planner seed), so outcomes pair episode by episode. The test is the exact two-sided McNemar test on the episodes only one side solved, written +a / −b. "Significant" below means p < 0.05 for that single comparison. `paired.md` holds 72 such tests with no correction for multiple comparisons, so a lone p-value near 0.05 is weak evidence. A difference that is not significant means 64 episodes could not separate the two cells; it does not show that they are equal.
+
+* **Against the reward it is added to, the value improves success for every seed.**
+  * V + goal only is significantly above goal only in all 9 seed–horizon cells (p ≤ 0.003), and significantly above L2R in all 9 (p ≤ 0.013).
+  * V + L2R is significantly above L2R alone for seeds 0 and 2 at every H (p ≤ 0.001). For seed 1 it is significantly above only at H = 5 (12 vs 4, +10/−2, p = 0.039). At H = 3 (8 vs 4, p = 0.34) and H = 10 (38 vs 27, p = 0.080) its point estimates are higher, but the differences are not significant.
+* **Against hand-written push-point shaping, the advantage depends on the seed.**
+  * With V + goal only, seeds 0 and 2 are significantly above push-point at H = 5 (34 and 33 vs 21: +16/−3, p = 0.004; +18/−6, p = 0.023) and at H = 10 (63 and 59 vs 37: +26/−0 and +25/−3, p < 10⁻⁴ each).
+  * Seed 1's V + goal only is higher than push-point in point estimate at H = 5 and 10 (22 vs 21, 46 vs 37) and level at H = 3 (14 vs 14). None of these differences is significant (p = 1 at H = 3 and 5, 0.14 at H = 10).
+  * At H = 3, no seed's V + goal only is significantly above push-point (21, 14, 18 vs 14; p = 0.25, 1, 0.45).
+  * V + L2R is significantly above push-point only at H = 10, with seeds 0 and 2 (49 and 54 vs 37; p = 0.023 and 0.002). Seed 1's V + L2R is below push-point in point estimate at H = 3 and 5 (8 vs 14, p = 0.21; 12 vs 21, p = 0.064), not significantly.
+* **Mean over seeds.** V + goal only averages 28%, 46% and 88% at H = 3, 5 and 10, against 22%, 33% and 58% for push-point, the strongest baseline at every H here. V + L2R averages 27%, 39% and 73%. Three seeds give no useful interval for the mean, so the evidence is the per-seed tests above.
+* **Seed 1 is below the other two; seeds 0 and 2 are not significantly different.**
+  * Seed 1 is significantly below seed 0 in 5 of the 6 controller–horizon cells (all but V + goal only at H = 3), and significantly below seed 2 in 4 of 6 (not V + goal only at H = 3, p = 0.48, or at H = 5, p = 0.061).
+  * Seeds 0 and 2 differ significantly in no cell (p ≥ 0.22). Their point estimates still differ by up to 7 episodes (V + L2R at H = 3: 18 vs 25), so this is not evidence that the two runs are equivalent.
+  * Seed 1's V + goal only also moves the block less often at H = 3 (50 of 64 episodes, against 62 and 58), and leaves larger median final errors (11.4 cm at H = 3 and 4.5 cm at H = 5, against 3.4–5.7 cm and 1.8–1.9 cm).
+* **The 16-episode numbers were higher than the 64-episode test supports.**
+  * At H = 5 on the held-out region, the 16-episode run gave seed 0's V + goal only 12/16 (75%, 95% interval 51–90%) and V + L2R 8/16 (50%, 28–72%). The 64-episode test gives 34/64 (53%, 41–65%) and 30/64 (47%, 35–59%).
+  * Push-point went from 2/16 (12%, 3–36%) to 21/64 (33%, 23–45%).
+  * The two runs use different episodes (seed 0 and seed 1), so they do not pair, and their intervals overlap. The gap to push-point at H = 5 on 64 episodes is 13 episodes for seed 0 (34 vs 21), smaller than the 16-episode run suggested.
+* **Time per step is not reported for these runs.** They ran on a shared node, and the timings vary too much to compare compute. For example, V + L2R at H = 3 took 71, 132 and 193 ms per step with the three seeds' values, which have the same size.
+
+**Training diagnostics.** The training runs themselves record the following for each seed:
+
+| seed | held-out Bellman error, round 20 (rounds 5–40) | ensemble spread on random states, round 20 (5–40) | spread on demonstration states, round 20 | correlation with demonstration cost, round 20 (5–40) | largest training target per round, rounds 1–20 | training checks solved (8 episodes each): round 20, rounds 5–20, rounds 5–40 |
+|---|---|---|---|---|---|---|
+| 0 | 0.31 (0.25–0.32) | 0.26 (0.22–0.28) | 0.10 | 0.73 (0.70–0.74) | 7–15 | 4/8, 18/32, 38/64 |
+| 1 | 0.44 (0.29–0.49) | 0.43 (0.31–0.49) | 0.13 | 0.71 (0.58–0.72) | 6–140 | 1/8, 4/32, 15/64 |
+| 2 | 0.31 (0.27–0.32) | 0.24 (0.21–0.30) | 0.09 | 0.76 (0.71–0.76) | 6–23 | 5/8, 13/32, 25/64 |
+
+At round 5 the three seeds look alike (Bellman error 0.28–0.32, spread 0.27–0.31). From round 10 to round 20, seed 1 had:
+
+* a higher Bellman error on held-out states (0.38–0.44, against 0.30–0.32);
+* a larger ensemble spread on random arm states (0.38–0.43, against 0.24–0.27);
+* much larger maximum training targets;
+* fewer successes in the 8-episode training checks.
+
+Its correlation with the demonstrations' remaining cost was similar to the other seeds'. These measurements go together with seed 1's weaker held-out results. They do not establish why it is weaker: no experiment here isolates a cause. They were available before the held-out test, but no rule for rejecting a training run had been fixed in advance, and none was applied.
+
+Learning curves are in `results/push_value_s1/learning_curve.png` and `results/push_value_s2/learning_curve.png`, next to seed 0's in `results/push_value_ens/learning_curve.png`.
+
+**Files.**
+
+* Per-episode outcomes: `results/push_seeds/parts/*/episodes.csv`, with a summary per cell in `horizon_sweep.csv` next to each.
+* Tables (rates with 95% Wilson intervals, tests against the baselines and between seeds): `results/push_seeds/paired.md`.
+* The figure: `results/push_seeds/seeds.png`.
+* Training histories: `results/push_value_ens/history.csv` (seed 0), `results/push_value_s1/history.csv` and `results/push_value_s2/history.csv`.
+* Settings, commits, checkpoints and run notes: `results/push_seeds/run.yaml`.
+* The run log: `results/push_seeds/task_a_seeds.log` for seeds 1 and 2 and the test, and `results/push_value_ens/train.log` for seed 0. The scratch path is replaced by `<repo>` in both.
+* The original 16-episode comparison: `results/push_compare/horizon_sweep.csv`.
+
+The value checkpoints are not in git.
+
+To reproduce, see [Running on an HPC cluster](#running-on-an-hpc-cluster) (with `sbatch` or with `nohup`), then:
+
+```bash
+.venv/bin/python scripts/pair_push_runs.py results/push_seeds/parts --plot results/push_seeds/seeds.png > results/push_seeds/paired.md
+```
 
 ### Rewards written by an LLM (task A)
 
@@ -1320,7 +1398,7 @@ hpc/                SLURM job scripts (setup, demonstrations, value training, sn
 scripts/            exact_dp_keydoor.py, run_baselines.py, train_value.py, compare_controllers.py,
                     train_value_l2r.py, compare_l2r.py,
                     run_push.py, collect_push_demos.py, train_value_push.py, eval_push_snapshots.py, compare_push.py,
-                    make_push_videos.py, compare_push_llm.py (LLM-written rewards),
+                    pair_push_runs.py (task A's value seeds), make_push_videos.py, compare_push_llm.py (LLM-written rewards),
                     task B: run_open.py, collect_open_demos.py, train_value_open.py, compare_open.py, pair_open_runs.py,
                     translate.py, compare_open_llm.py, pair_open_llm.py,
                     task C: run_place.py, collect_place_demos.py, train_value_place.py, eval_place_snapshots.py,
@@ -1332,7 +1410,7 @@ data/               handoff_b_scripted_seed500.json: task B's end states, the st
                     web/: prompts exported for web chat UIs and the replies pasted back (replies/*.md)
 tests/              unit tests
 .github/workflows/  CI (lint, tests, script smoke check)
-results/            script outputs (only the .png figures are tracked by git)
+results/            script outputs (the .png figures, plus the CSV, history and log files that .gitignore lists)
 ```
 
 An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `penalty(...)` for `Penalty` terms). The reward API, MPC and value iteration are environment-agnostic; `PandaPush` is the MuJoCo example.
@@ -1342,5 +1420,6 @@ An environment only has to implement `BatchedEnv` and `entity_pos(...)` (plus `p
 * Closing the remaining gap on low-weight goals, for example with a loss weighted by the value scale.
 * Task B: running the reward translator against the API (both templates, with and without the ranges); acting on the `V(palm 0) + LLM` result (retrain V with more palm-weighted ψ near the handle, or condition it on the goal terms only); training V with the gripper term on, for a grasp rather than a hook. Why the value lowers L2R at H = 3 (all three seeds) is untested; the ensemble spread on those states would be the first check.
 * Task C: grasping is now the bottleneck (most failures with the value stop after touching the block, before both fingers hold it, on `seed = 501` too). The gain over staged shaping at `H = 5` depends on the training seed of the value: seed 0 shows it, seeds 1 and 2 do not reach significance (item 8). Why both new seeds do best at `H = 10` is untested. After task B, success is slightly lower than from task C's own starts (115 against 137 blocks over 16 cells, no single cell significant). About half of that difference comes with the smaller drawer opening, and why the value controllers do worse there is untested. On this laptop the controllers at `H = 5` finish only 81–90% of their steps within the 40 ms period.
+* Task A's value seeds: why seed 1's value is weaker on the held-out region is untested. Its training diagnostics differ from round 10 on (higher Bellman error and ensemble spread, larger training targets), but no experiment isolates a cause. Rounds other than 20 were not tested for seeds 1 and 2.
 * Task A's reward translator: why the palm term does not help without the value as it does in task B, and the gap of `V(palm 0) + LLM` to V + oracle that remains at H = 10. The fix the diagnostic points to is the same as for task B (train V on more palm-weighted ψ, or condition it on the goal terms only).
 * Task C's reward translator: whether `V + LLM` loses to `V + goal only` is unresolved after both seeds. A narrower test would need more starts, or a prompt that pulls the LLM's weights towards slot 5. A person's pass over the flag annotations. Whether the result depends on the value's training seed (seeds 1 and 2 exist) is untested.

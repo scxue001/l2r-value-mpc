@@ -7,11 +7,13 @@ checkpoints/value_push*.pt, s<k> for results/push_value_s<k>/....  Cells of
 one set pair when they ran with the same --seed and number of episodes: they
 then start from the same states with the same targets.
 
-Prints, per set (held-out, unseen), two markdown tables:
+Prints, per set (held-out, unseen), three markdown tables:
   * every cell: successes with a 95% Wilson interval, block moved, median final error;
   * every value cell against each --ref cell (default: every cell without a value at
     the same H): episodes only one side solved (+a / -b) and the exact two-sided
-    McNemar p-value on them.
+    McNemar p-value on them;
+  * per "V + ..." controller and H with more than one value seed: each seed's
+    successes, their mean over seeds, and every pair of seeds against each other.
 
   python scripts/pair_push_runs.py results/push_seeds/parts
   python scripts/pair_push_runs.py results/push_seeds/parts --ref "push-point@10" "goal only@10"
@@ -161,6 +163,38 @@ def report(set_name: str, cells: dict[tuple, dict], refs: list[str] | None) -> N
         only_r = sum(1 for i in a if b[i] and not a[i])
         print(f"| {cell_name(*v)} | {cell_name(*r)} | {sum(a.values())} vs {sum(b.values())} "
               f"| +{only_v} / −{only_r} | {mcnemar_p(only_v, only_r):.3g} |")
+    print()
+    seed_table(cells, outcome)
+
+
+def seed_table(cells: dict[tuple, dict], outcome) -> None:
+    """Each value seed's successes, their mean, and the seeds paired against each other (McNemar)."""
+    groups: dict[tuple, list[str]] = {}
+    for c, h, v in cells:
+        if v:
+            groups.setdefault((c, h), []).append(v)
+    groups = {k: sorted(v) for k, v in groups.items() if len(v) > 1}
+    if not groups:
+        return
+    print("| controller@H | successes per value seed | mean over seeds | seed pairs: a vs b (+only a / −only b), McNemar p |")
+    print("|---|---|---:|---|")
+    for (c, h), seeds in sorted(groups.items(), key=lambda kv: (kv[0][1], kv[0][0].lower())):
+        out = {v: outcome((c, h, v)) for v in seeds}
+        n = len(next(iter(out.values())))
+        ks = [sum(o.values()) for o in out.values()]
+        per = ", ".join(f"{v} {k}/{n}" for v, k in zip(seeds, ks))
+        mean = sum(ks) / len(ks)
+        pairs = []
+        for i, a in enumerate(seeds):
+            for b in seeds[i + 1:]:
+                x, y = out[a], out[b]
+                if x.keys() != y.keys():
+                    pairs.append(f"{a} vs {b}: not paired")
+                    continue
+                pa = sum(1 for e in x if x[e] and not y[e])
+                pb = sum(1 for e in x if y[e] and not x[e])
+                pairs.append(f"{a} vs {b}: +{pa} / −{pb}, p = {mcnemar_p(pa, pb):.3g}")
+        print(f"| {c}@{h} | {per} | {mean:.1f}/{n} ({mean / n:.0%}) | {'; '.join(pairs)} |")
     print()
 
 

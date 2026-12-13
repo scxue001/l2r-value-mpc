@@ -18,6 +18,16 @@ results/**
 !results/push_llm/*/episodes.csv
 !results/push_llm_palm0/*/results.csv
 !results/push_llm_palm0/*/episodes.csv
+# task A, original comparison (16 episodes) and value training histories
+!results/push_compare/horizon_sweep.csv
+!results/push_value_ens/history.csv
+!results/push_value_ens/train.log
+# task A, three value seeds on the held-out region: per-cell and per-episode outcomes, tables, provenance
+!results/push_value_s*/history.csv
+!results/push_seeds/parts/*/*.csv
+!results/push_seeds/paired.md
+!results/push_seeds/run.yaml
+!results/push_seeds/task_a_seeds.log
 # task C, LLM-written rewards: cells, per-episode outcomes, comparisons, 2x2, reproduction check
 !results/place_llm/*.csv
 !results/place_llm/*/*.csv

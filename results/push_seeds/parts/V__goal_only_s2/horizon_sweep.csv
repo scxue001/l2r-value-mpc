@@ -1,0 +1,4 @@
+set,controller,H,success_rate,moved_rate,mean_time_success,median_final_err_cm,mean_max_tilt_deg,mean_table_steps,mean_cost,ms_per_step,threads,ckpt,seed,episodes
+held-out,V + goal only,3,0.28125,0.90625,3.2422222900390625,5.534689128398895,7.049391746520996,39.765625,14.453877449035645,77.2308325999802,24,results/push_value_s2/checkpoints/value_push_ens_r20.pt,1,64
+held-out,V + goal only,5,0.515625,1.0,2.6630303955078127,1.8119776621460915,6.924537658691406,8.28125,4.038316249847412,179.42900964999353,24,results/push_value_s2/checkpoints/value_push_ens_r20.pt,1,64
+held-out,V + goal only,10,0.921875,1.0,1.8501695251464845,0.959362555295229,2.2829809188842773,0.0,0.6229088306427002,220.9186428499379,24,results/push_value_s2/checkpoints/value_push_ens_r20.pt,1,64

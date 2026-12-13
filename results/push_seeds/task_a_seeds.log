@@ -1,0 +1,148 @@
+nohup: ignoring input
+job 75870 on b-10-4, cpus ?, Sat Dec 12 20:49:34 UTC 2026
+training seed 1 into results/push_value_s1
+threads 24
+demonstrations: 242 successful episodes, 16184 states (<repo>/checkpoints/push_demos.pt)
+pretrained on 30000 demonstration states: loss 0.0280, mean cost 0.458 (57s)
+iter   1  target mean 1.090 max 6.307  loss 0.0517  136.7s  
+iter   2  target mean 1.496 max 13.173  loss 0.0467  146.6s  
+iter   3  target mean 1.683 max 19.603  loss 0.0314  151.7s  
+iter   4  target mean 1.672 max 23.301  loss 0.0277  153.8s  
+iter   5  target mean 1.858 max 25.510  loss 0.0136  150.0s  bellman_mae 0.2944  target_mean_heldout 2.9889  demo_corr 0.7177  demo_mae 0.3347  spread_heldout 0.3083  spread_demo 0.1315  success 0.1250  moved 0.7500  final_err_cm 6.6951  eval_s 83.1855
+iter   6  target mean 1.749 max 31.444  loss 0.0125  149.9s  
+iter   7  target mean 1.838 max 34.559  loss 0.0669  149.9s  
+iter   8  target mean 1.625 max 36.064  loss 0.0143  153.4s  
+iter   9  target mean 1.805 max 34.715  loss 0.0202  153.8s  
+iter  10  target mean 1.752 max 44.224  loss 0.0163  151.7s  bellman_mae 0.3819  target_mean_heldout 3.3439  demo_corr 0.6883  demo_mae 0.3765  spread_heldout 0.4078  spread_demo 0.1444  success 0.0000  moved 0.8750  final_err_cm 10.8023  eval_s 71.6908
+iter  11  target mean 1.826 max 53.960  loss 0.0089  147.9s  
+iter  12  target mean 1.744 max 61.103  loss 0.0153  146.5s  
+iter  13  target mean 1.646 max 53.876  loss 0.0061  146.1s  
+iter  14  target mean 1.563 max 60.620  loss 0.1163  144.0s  
+iter  15  target mean 1.713 max 86.115  loss 0.0096  141.0s  bellman_mae 0.4061  target_mean_heldout 3.4788  demo_corr 0.6870  demo_mae 0.3703  spread_heldout 0.3828  spread_demo 0.1240  success 0.2500  moved 0.6250  final_err_cm 8.8395  eval_s 60.2449
+iter  16  target mean 2.366 max 105.365  loss 0.0304  141.1s  
+iter  17  target mean 2.238 max 118.010  loss 0.0287  137.3s  
+iter  18  target mean 1.847 max 121.639  loss 0.0219  147.3s  
+iter  19  target mean 1.832 max 139.553  loss 0.1185  144.5s  
+iter  20  target mean 1.749 max 18.059  loss 0.0109  137.6s  bellman_mae 0.4353  target_mean_heldout 3.6298  demo_corr 0.7090  demo_mae 0.3713  spread_heldout 0.4284  spread_demo 0.1290  success 0.1250  moved 0.8750  final_err_cm 8.0314  eval_s 63.5565
+iter  21  target mean 1.718 max 14.168  loss 0.0073  147.0s  
+iter  22  target mean 1.828 max 137.715  loss 0.0127  149.4s  
+iter  23  target mean 1.683 max 145.427  loss 0.0066  150.9s  
+iter  24  target mean 1.682 max 152.037  loss 0.0088  147.4s  
+iter  25  target mean 1.573 max 156.026  loss 0.0086  146.5s  bellman_mae 0.4334  target_mean_heldout 3.6022  demo_corr 0.5777  demo_mae 0.3665  spread_heldout 0.4236  spread_demo 0.1383  success 0.5000  moved 0.7500  final_err_cm 1.9164  eval_s 78.7081
+iter  26  target mean 1.721 max 172.177  loss 0.0161  135.8s  
+nohup: ignoring input
+job 76477 on b-10-18, cpus ?, Sun Dec 13 03:34:18 UTC 2026
+training seed 1 into results/push_value_s1
+threads 24, resuming after round 26
+demonstrations: 242 successful episodes, 16184 states (<repo>/checkpoints/push_demos.pt)
+iter  27  target mean 1.583 max 190.472  loss 0.0114  146.6s  
+iter  28  target mean 1.632 max 203.824  loss 0.4093  145.2s  
+iter  29  target mean 1.603 max 209.193  loss 0.0139  142.5s  
+iter  30  target mean 1.695 max 210.302  loss 0.0219  135.0s  bellman_mae 0.4694  target_mean_heldout 3.4034  demo_corr 0.5803  demo_mae 0.4309  spread_heldout 0.4915  spread_demo 0.1527  success 0.1250  moved 0.6250  final_err_cm 10.4482  eval_s 50.5135
+iter  31  target mean 1.692 max 13.062  loss 0.0189  132.2s  
+iter  32  target mean 1.616 max 166.373  loss 0.0197  152.1s  
+iter  33  target mean 1.579 max 18.452  loss 0.0110  139.1s  
+iter  34  target mean 1.875 max 148.381  loss 0.0134  148.3s  
+iter  35  target mean 1.611 max 15.060  loss 0.0078  137.0s  bellman_mae 0.4928  target_mean_heldout 3.5698  demo_corr 0.7214  demo_mae 0.3831  spread_heldout 0.4792  spread_demo 0.1503  success 0.2500  moved 0.6250  final_err_cm 6.4809  eval_s 60.1248
+iter  36  target mean 1.684 max 171.616  loss 0.0107  145.8s  
+nohup: ignoring input
+job 76477 on b-10-20, cpus ?, Sun Dec 13 04:24:54 UTC 2026
+training seed 1 into results/push_value_s1
+threads 24, resuming after round 36
+demonstrations: 242 successful episodes, 16184 states (<repo>/checkpoints/push_demos.pt)
+iter  37  target mean 1.784 max 185.041  loss 0.0215  149.1s  
+iter  38  target mean 1.640 max 154.375  loss 0.0176  150.0s  
+iter  39  target mean 1.794 max 148.517  loss 0.0486  151.0s  
+iter  40  target mean 1.760 max 191.628  loss 0.0472  148.0s  bellman_mae 0.4806  target_mean_heldout 3.5751  demo_corr 0.6871  demo_mae 0.4037  spread_heldout 0.4708  spread_demo 0.1427  success 0.5000  moved 0.8750  final_err_cm 1.6402  eval_s 65.1582
+total 664s, saved results/push_value_s1/checkpoints/value_push_ens.pt
+job 76477 on b-10-20, cpus ?, Sun Dec 13 04:36:23 UTC 2026
+training seed 2 into results/push_value_s2
+threads 24
+demonstrations: 242 successful episodes, 16184 states (<repo>/checkpoints/push_demos.pt)
+pretrained on 30000 demonstration states: loss 0.0245, mean cost 0.461 (61s)
+iter   1  target mean 1.177 max 6.373  loss 0.0512  146.3s  
+iter   2  target mean 1.551 max 11.872  loss 0.0595  144.2s  
+iter   3  target mean 1.632 max 15.451  loss 0.0378  146.1s  
+iter   4  target mean 1.793 max 9.920  loss 0.0170  140.9s  
+iter   5  target mean 1.867 max 10.209  loss 0.0211  148.8s  bellman_mae 0.3234  target_mean_heldout 2.9515  demo_corr 0.7137  demo_mae 0.3621  spread_heldout 0.2986  spread_demo 0.1342  success 0.0000  moved 0.6250  final_err_cm 13.4601  eval_s 58.8476
+iter   6  target mean 1.699 max 11.154  loss 0.0107  145.2s  
+iter   7  target mean 1.719 max 11.329  loss 0.0083  143.6s  
+iter   8  target mean 1.509 max 12.041  loss 0.0051  151.7s  
+iter   9  target mean 1.546 max 10.516  loss 0.0071  145.6s  
+iter  10  target mean 1.662 max 8.906  loss 0.0065  142.0s  bellman_mae 0.3009  target_mean_heldout 3.2844  demo_corr 0.7548  demo_mae 0.2996  spread_heldout 0.2604  spread_demo 0.1034  success 0.3750  moved 1.0000  final_err_cm 4.3036  eval_s 80.7887
+iter  11  target mean 1.759 max 12.740  loss 0.0059  144.3s  
+iter  12  target mean 1.691 max 18.428  loss 0.0085  140.2s  
+iter  13  target mean 1.613 max 21.069  loss 0.0086  140.0s  
+iter  14  target mean 1.538 max 11.502  loss 0.0057  145.0s  
+iter  15  target mean 1.558 max 19.071  loss 0.0047  141.5s  bellman_mae 0.3191  target_mean_heldout 3.3152  demo_corr 0.7454  demo_mae 0.3075  spread_heldout 0.2708  spread_demo 0.0993  success 0.6250  moved 1.0000  final_err_cm 1.5550  eval_s 54.2254
+iter  16  target mean 1.532 max 23.374  loss 0.0040  147.2s  
+iter  17  target mean 1.419 max 11.648  loss 0.0049  139.0s  
+iter  18  target mean 1.368 max 18.052  loss 0.0037  137.5s  
+iter  19  target mean 1.434 max 12.035  loss 0.0042  141.6s  
+iter  20  target mean 1.400 max 11.671  loss 0.0046  156.0s  bellman_mae 0.3081  target_mean_heldout 3.2394  demo_corr 0.7604  demo_mae 0.2894  spread_heldout 0.2397  spread_demo 0.0904  success 0.6250  moved 0.8750  final_err_cm 1.7233  eval_s 65.7813
+iter  21  target mean 1.457 max 13.710  loss 0.0039  148.5s  
+iter  22  target mean 1.403 max 14.897  loss 0.0063  143.9s  
+iter  23  target mean 1.452 max 16.826  loss 0.0053  139.0s  
+iter  24  target mean 1.392 max 12.175  loss 0.0056  141.6s  
+iter  25  target mean 1.362 max 11.418  loss 0.0037  145.0s  bellman_mae 0.2835  target_mean_heldout 3.0680  demo_corr 0.7521  demo_mae 0.3137  spread_heldout 0.2248  spread_demo 0.0938  success 0.3750  moved 0.8750  final_err_cm 2.6558  eval_s 56.5872
+iter  26  target mean 1.369 max 12.588  loss 0.0035  141.1s  
+iter  27  target mean 1.310 max 16.609  loss 0.0057  143.4s  
+iter  28  target mean 1.306 max 11.912  loss 0.0035  148.5s  
+iter  29  target mean 1.395 max 10.254  loss 0.0040  143.6s  
+iter  30  target mean 1.311 max 17.468  loss 0.0043  151.6s  bellman_mae 0.2791  target_mean_heldout 3.0252  demo_corr 0.7611  demo_mae 0.2900  spread_heldout 0.2349  spread_demo 0.0908  success 0.3750  moved 0.7500  final_err_cm 5.4683  eval_s 74.0105
+iter  31  target mean 1.316 max 15.015  loss 0.0046  157.5s  
+iter  32  target mean 1.357 max 13.204  loss 0.0061  148.3s  
+iter  33  target mean 1.248 max 11.958  loss 0.0030  138.1s  
+iter  34  target mean 1.209 max 12.018  loss 0.0028  147.7s  
+iter  35  target mean 1.235 max 10.961  loss 0.0025  142.8s  bellman_mae 0.2744  target_mean_heldout 3.0160  demo_corr 0.7375  demo_mae 0.2851  spread_heldout 0.2067  spread_demo 0.0800  success 0.3750  moved 1.0000  final_err_cm 2.2051  eval_s 66.8894
+iter  36  target mean 1.304 max 12.309  loss 0.0034  149.2s  
+iter  37  target mean 1.236 max 11.225  loss 0.0030  137.7s  
+iter  38  target mean 1.221 max 15.249  loss 0.0029  138.1s  
+iter  39  target mean 1.281 max 11.070  loss 0.0029  155.1s  
+iter  40  target mean 1.277 max 11.011  loss 0.0035  152.7s  bellman_mae 0.2758  target_mean_heldout 2.9630  demo_corr 0.7307  demo_mae 0.2973  spread_heldout 0.2519  spread_demo 0.0911  success 0.3750  moved 1.0000  final_err_cm 3.2238  eval_s 72.5898
+total 6335s, saved results/push_value_s2/checkpoints/value_push_ens.pt
+job 76477 on b-10-20, cpus ?, Sun Dec 13 06:23:08 UTC 2026
+cell 0: goal only  -> results/push_seeds/parts/goal_only
+held-out H=  3 goal only      success 0.00  moved 0.00  err  17.6 cm  t_succ  nan s    38.1 ms/step  (114s)
+held-out H=  5 goal only      success 0.06  moved 0.28  err  15.0 cm  t_succ  2.5 s    59.1 ms/step  (197s)
+held-out H= 10 goal only      success 0.44  moved 0.89  err   3.3 cm  t_succ  1.9 s   167.8 ms/step  (312s)
+job 76477 on b-10-20, cpus ?, Sun Dec 13 06:33:36 UTC 2026
+cell 1: L2R  -> results/push_seeds/parts/L2R
+held-out H=  3 L2R            success 0.06  moved 1.00  err  20.9 cm  t_succ  0.9 s    56.0 ms/step  (135s)
+held-out H=  5 L2R            success 0.06  moved 1.00  err  19.8 cm  t_succ  0.8 s    87.4 ms/step  (227s)
+held-out H= 10 L2R            success 0.42  moved 1.00  err   4.1 cm  t_succ  3.2 s   153.0 ms/step  (369s)
+job 76477 on b-10-20, cpus ?, Sun Dec 13 06:45:51 UTC 2026
+cell 2: push-point  -> results/push_seeds/parts/push-point
+held-out H=  3 push-point     success 0.22  moved 1.00  err  16.4 cm  t_succ  1.3 s    54.8 ms/step  (129s)
+held-out H=  5 push-point     success 0.33  moved 1.00  err  11.8 cm  t_succ  2.0 s   121.5 ms/step  (206s)
+held-out H= 10 push-point     success 0.58  moved 1.00  err   1.5 cm  t_succ  2.2 s   244.1 ms/step  (282s)
+job 76477 on b-10-20, cpus ?, Sun Dec 13 06:56:12 UTC 2026
+cell 3: V + goal only (value seed 0, round 20) -> results/push_seeds/parts/V__goal_only_s0
+held-out H=  3 V + goal only  success 0.33  moved 0.97  err   3.4 cm  t_succ  2.3 s    79.6 ms/step  (154s)
+held-out H=  5 V + goal only  success 0.53  moved 1.00  err   1.9 cm  t_succ  2.7 s   113.8 ms/step  (203s)
+held-out H= 10 V + goal only  success 0.98  moved 1.00  err   1.0 cm  t_succ  1.8 s   284.6 ms/step  (174s)
+job 76477 on b-10-20, cpus ?, Sun Dec 13 07:05:08 UTC 2026
+cell 4: V + goal only (value seed 1, round 20) -> results/push_seeds/parts/V__goal_only_s1
+held-out H=  3 V + goal only  success 0.22  moved 0.78  err  11.4 cm  t_succ  3.5 s    45.7 ms/step  (171s)
+held-out H=  5 V + goal only  success 0.34  moved 0.92  err   4.2 cm  t_succ  3.2 s   199.4 ms/step  (242s)
+held-out H= 10 V + goal only  success 0.72  moved 1.00  err   1.4 cm  t_succ  2.6 s   297.4 ms/step  (311s)
+job 76477 on b-10-20, cpus ?, Sun Dec 13 07:17:17 UTC 2026
+cell 5: V + goal only (value seed 2, round 20) -> results/push_seeds/parts/V__goal_only_s2
+held-out H=  3 V + goal only  success 0.28  moved 0.91  err   5.5 cm  t_succ  3.2 s    77.2 ms/step  (165s)
+held-out H=  5 V + goal only  success 0.52  moved 1.00  err   1.8 cm  t_succ  2.7 s   179.4 ms/step  (205s)
+held-out H= 10 V + goal only  success 0.92  moved 1.00  err   1.0 cm  t_succ  1.9 s   220.9 ms/step  (187s)
+job 76477 on b-10-20, cpus ?, Sun Dec 13 07:26:38 UTC 2026
+cell 6: V + L2R (value seed 0, round 20) -> results/push_seeds/parts/V__L2R_s0
+held-out H=  3 V + L2R        success 0.28  moved 1.00  err   3.8 cm  t_succ  3.3 s    70.8 ms/step  (168s)
+held-out H=  5 V + L2R        success 0.47  moved 1.00  err   2.0 cm  t_succ  3.2 s   174.4 ms/step  (225s)
+held-out H= 10 V + L2R        success 0.77  moved 1.00  err   1.6 cm  t_succ  2.2 s   386.9 ms/step  (302s)
+job 76477 on b-10-20, cpus ?, Sun Dec 13 07:38:18 UTC 2026
+cell 7: V + L2R (value seed 1, round 20) -> results/push_seeds/parts/V__L2R_s1
+held-out H=  3 V + L2R        success 0.12  moved 0.88  err   9.8 cm  t_succ  4.1 s   131.5 ms/step  (179s)
+held-out H=  5 V + L2R        success 0.19  moved 0.98  err   8.5 cm  t_succ  3.3 s   174.9 ms/step  (272s)
+held-out H= 10 V + L2R        success 0.59  moved 1.00  err   1.7 cm  t_succ  2.7 s   250.0 ms/step  (383s)
+job 76477 on b-10-20, cpus ?, Sun Dec 13 07:52:17 UTC 2026
+cell 8: V + L2R (value seed 2, round 20) -> results/push_seeds/parts/V__L2R_s2
+held-out H=  3 V + L2R        success 0.39  moved 1.00  err   5.4 cm  t_succ  3.5 s   192.6 ms/step  (153s)
+held-out H=  5 V + L2R        success 0.50  moved 1.00  err   1.9 cm  t_succ  3.4 s   201.0 ms/step  (226s)
+held-out H= 10 V + L2R        success 0.84  moved 1.00  err   1.3 cm  t_succ  2.4 s   270.7 ms/step  (257s)
